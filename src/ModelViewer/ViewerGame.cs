@@ -529,7 +529,8 @@ public sealed class ViewerGame : Game
 
         if (IsPressed(Keys.S) && _player.Clip is not null)
         {
-            _player.ChangeSpeed();
+            var isFaster = _keyboard.IsKeyDown(Keys.LeftShift) || _keyboard.IsKeyDown(Keys.RightShift);
+            _player.ChangeSpeed(isFaster ? 1 : -1);
         }
 
         if (IsPressed(Keys.U))
@@ -636,7 +637,13 @@ public sealed class ViewerGame : Game
             if ((isLeft || isRight) && !wasDown)
             {
                 var isOverButton = _isOverTime && TimeBar.IsOverButton(point.X - TimeBarArea.X);
-                _isSeeking = isLeft && _isOverTime && !isOverButton;
+                var isOverSpeed = _isOverTime && TimeBar.IsOverSpeed(point.X - TimeBarArea.X, TimeBarArea.Width);
+                _isSeeking = isLeft && _isOverTime && !isOverButton && !isOverSpeed;
+                if (isLeft && isOverSpeed)
+                {
+                    _player.ChangeSpeed(TimeBar.FindSpeedChange(point.X - TimeBarArea.X, TimeBarArea.Width));
+                }
+
                 _player.IsPaused ^= isLeft && isOverButton;
                 // keeps the view still for a click that starts on a list or on the time
                 _isDragging = !isOverLibrary && !isOverParts && !_isOverTime;

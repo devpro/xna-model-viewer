@@ -62,7 +62,7 @@ N                   | Change the light: evening (dark and warm), night (darker),
 M                   | Show the next ingredient of the material: color, normals, metal, roughness, occlusion, emission
 Space               | Play or pause the animation, also with the button beside the time
 Left, Right         | Pause and move by one frame, or play slowly while the key stays down
-S                   | Change the speed: normal, half, quarter, tenth, double
+S, Shift + S        | Slow down or speed up the animation, from a tenth to four times, also with the buttons beside the speed
 Drag on the time    | Go to any moment. A mark on the bar is a pose of the file, and the viewer computes the rest
 Tab, Shift + Tab    | Next or previous animation
 K                   | Keep the animations of this model for the next ones, or forget them

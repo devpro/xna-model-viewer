@@ -42,13 +42,41 @@ public class AnimationPlayerTest
         player.Advance(1);
         player.Time.Should().Be(0.5f);
 
-        player.ChangeSpeed();
+        player.Speed = 0.5f;
         player.Advance(1);
         player.Time.Should().Be(1, "the speed is one half");
 
         player.IsPaused = true;
         player.Advance(1);
         player.Time.Should().Be(1);
+    }
+
+    [Fact]
+    public void ChangeSpeed_StopsAtBothEnds()
+    {
+        var player = CreatePlayer();
+        player.Speed.Should().Be(1);
+
+        player.ChangeSpeed(-1);
+        player.Speed.Should().Be(0.75f);
+        player.ChangeSpeed(-10);
+        player.Speed.Should().Be(0.1f);
+        player.ChangeSpeed(10);
+        player.Speed.Should().Be(4);
+
+        player.Speed = 3;
+        player.Speed.Should().Be(1, "a value that is not in the list gives the normal speed");
+    }
+
+    [Fact]
+    public void FindSpeedChange_KnowsTheTwoButtons()
+    {
+        // goes from the right to the left of the bar: the button to speed up, the speed, the button to slow down, the time
+        TimeBar.FindSpeedChange(800 - 20, 800).Should().Be(1);
+        TimeBar.FindSpeedChange(800 - 70, 800).Should().Be(0);
+        TimeBar.IsOverSpeed(800 - 70, 800).Should().BeTrue();
+        Enumerable.Range(600, 200).Select(x => TimeBar.FindSpeedChange(x, 800)).Should().Contain(-1);
+        TimeBar.IsOverSpeed(400, 800).Should().BeFalse();
     }
 
     [Fact]

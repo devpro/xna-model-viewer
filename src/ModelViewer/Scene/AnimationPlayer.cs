@@ -8,9 +8,10 @@ public sealed class AnimationPlayer
     // steps as most animations are made, because the files do not tell their own rate in a reliable way
     private const float FrameTime = 1 / 30f;
 
-    private static readonly float[] s_speeds = [1, 0.5f, 0.25f, 0.1f, 2];
+    private static readonly float[] s_speeds = [0.1f, 0.25f, 0.5f, 0.75f, 1, 1.5f, 2, 4];
+    private static readonly int s_normalSpeed = Array.IndexOf(s_speeds, 1f);
 
-    private int _speed;
+    private int _speed = s_normalSpeed;
 
     public AnimationClip? Clip { get; private set; }
 
@@ -25,7 +26,7 @@ public sealed class AnimationPlayer
     public float Speed
     {
         get => s_speeds[_speed];
-        set => _speed = Math.Max(0, Array.IndexOf(s_speeds, value));
+        set => _speed = Array.IndexOf(s_speeds, value) is >= 0 and var index ? index : s_normalSpeed;
     }
 
     /// <summary>
@@ -41,9 +42,12 @@ public sealed class AnimationPlayer
         Time = 0;
     }
 
-    public void ChangeSpeed()
+    /// <summary>
+    /// Goes to a faster speed, or to a slower one for a negative number. Stops at both ends of the list.
+    /// </summary>
+    public void ChangeSpeed(int steps)
     {
-        _speed = (_speed + 1) % s_speeds.Length;
+        _speed = Math.Clamp(_speed + steps, 0, s_speeds.Length - 1);
     }
 
     public void Advance(float elapsed)

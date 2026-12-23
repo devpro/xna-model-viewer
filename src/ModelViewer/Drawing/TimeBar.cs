@@ -18,6 +18,10 @@ public static class TimeBar
     private const int TrackStart = Margin + ButtonSize + Margin;
     private const int SmallestKeyGap = 4;
 
+    // is as wide as the longest speed, so that the buttons stay under the mouse
+    private static readonly int s_speedTextWidth = Hud.Measure("x0.25", TextScale);
+    private static readonly int s_speedWidth = (2 * (ButtonSize + (Margin / 2))) + s_speedTextWidth;
+
     // stays close to the background, because the bar is there all the time and the model is what to look at
     private static readonly Color s_track = new(58, 56, 54);
     private static readonly Color s_done = new(104, 92, 76);
@@ -30,6 +34,23 @@ public static class TimeBar
     public static bool IsOverButton(int x)
     {
         return x < Margin + ButtonSize + (Margin / 2);
+    }
+
+    /// <summary>
+    /// Tells if a horizontal position, which is measured from the left of the bar, is on the speed or on its buttons.
+    /// </summary>
+    public static bool IsOverSpeed(int x, int width)
+    {
+        return x >= GetSpeedStart(width) - (Margin / 2);
+    }
+
+    /// <summary>
+    /// Gets what a click on the speed does: -1 on the button to slow down, 1 on the one to speed up, and 0 between them.
+    /// </summary>
+    public static int FindSpeedChange(int x, int width)
+    {
+        var place = x - GetSpeedStart(width);
+        return !IsOverSpeed(x, width) ? 0 : place < ButtonSize + (Margin / 4) ? -1 : place >= s_speedWidth - ButtonSize - (Margin / 4) ? 1 : 0;
     }
 
     /// <summary>
@@ -66,6 +87,21 @@ public static class TimeBar
 
         hud.Rectangle(trackLeft + done - 1, y - 5, 3, TrackHeight + 10, isPointed ? s_pointed : s_handle);
         hud.Text(GetText(player, player.Time), trackLeft + trackWidth + Margin, top + 11, s_handle, TextScale);
+        DrawSpeed(hud, player.Speed, left + GetSpeedStart(width), top + ((Height - ButtonSize) / 2), isPointed ? s_pointed : s_handle);
+    }
+
+    private static void DrawSpeed(Hud hud, float speed, int left, int top, Color color)
+    {
+        var right = left + s_speedWidth - ButtonSize;
+        hud.Rectangle(left, top, ButtonSize, ButtonSize, s_track);
+        hud.Rectangle(left + 6, top + 11, 12, 2, color);
+        hud.Rectangle(right, top, ButtonSize, ButtonSize, s_track);
+        hud.Rectangle(right + 6, top + 11, 12, 2, color);
+        hud.Rectangle(right + 11, top + 6, 2, 12, color);
+
+        var text = string.Create(CultureInfo.InvariantCulture, $"x{speed}");
+        var textLeft = left + ((s_speedWidth - Hud.Measure(text, TextScale)) / 2);
+        hud.Text(text, textLeft, top + 5, speed == 1 ? s_handle : s_pointed, TextScale);
     }
 
     /// <summary>
@@ -87,14 +123,19 @@ public static class TimeBar
         }
     }
 
+    private static int GetSpeedStart(int width)
+    {
+        return width - Margin - s_speedWidth;
+    }
+
     private static int GetTrackWidth(int width, AnimationPlayer player)
     {
         // measures the longest text, so that the bar keeps its size while the time grows
-        return Math.Max(1, width - TrackStart - (2 * Margin) - Hud.Measure(GetText(player, player.Clip?.Duration ?? 0), TextScale));
+        return Math.Max(1, GetSpeedStart(width) - TrackStart - (2 * Margin) - Hud.Measure(GetText(player, player.Clip?.Duration ?? 0), TextScale));
     }
 
     private static string GetText(AnimationPlayer player, float time)
     {
-        return string.Create(CultureInfo.InvariantCulture, $"{time:F2}/{player.Clip?.Duration:F2} s x{player.Speed}");
+        return string.Create(CultureInfo.InvariantCulture, $"{time:F2}/{player.Clip?.Duration:F2} s");
     }
 }
