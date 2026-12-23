@@ -19,7 +19,14 @@ public sealed class AnimationPlayer
     /// </summary>
     public float Time { get; private set; }
 
-    public float Speed => s_speeds[_speed];
+    /// <summary>
+    /// Gets or sets how fast the time goes. Takes the normal speed for a value that is not in the list.
+    /// </summary>
+    public float Speed
+    {
+        get => s_speeds[_speed];
+        set => _speed = Math.Max(0, Array.IndexOf(s_speeds, value));
+    }
 
     /// <summary>
     /// Gets or sets if the time stands still. It does at first, because a movement that nobody asked for is tiring.

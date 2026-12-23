@@ -34,6 +34,7 @@ public sealed class ViewerGame : Game
     private readonly OrbitCamera _camera = new();
     private readonly AnimationPlayer _player = new();
     private readonly List<string> _messages = [];
+    private ViewerSettings _settings = new();
 
     private Hud _hud = null!;
     private Backdrop _backdrop = null!;
@@ -113,6 +114,12 @@ public sealed class ViewerGame : Game
         _hud = new Hud(GraphicsDevice);
         _backdrop = new Backdrop(GraphicsDevice);
         _lines = new LineRenderer(GraphicsDevice);
+        // leaves the settings alone in a script, so that a picture is the same on every machine
+        if (!_options.IsScripted)
+        {
+            ApplySettings(ViewerSettings.Load(ViewerSettings.DefaultPath));
+        }
+
         Window.TextInput += (_, args) => Type(args.Character);
         Window.FileDrop += (_, args) => Open(ModelLibrary.Open(args.Files[0]));
         Open(_options.ModelPath is { } path ? ModelLibrary.Open(path) : ModelLibrary.OpenDefault(AppContext.BaseDirectory));
@@ -151,6 +158,7 @@ public sealed class ViewerGame : Game
 
         _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
         _updates++;
+        SaveSettings();
         base.Update(gameTime);
     }
 
@@ -194,6 +202,30 @@ public sealed class ViewerGame : Game
         _isTyping = false;
         _loadDelay = 0;
         LoadCurrent();
+    }
+
+    private void ApplySettings(ViewerSettings settings)
+    {
+        _settings = settings;
+        _ambience = Math.Max(0, Ambience.All.ToList().FindIndex(ambience => ambience.Name == settings.Light));
+        _player.Speed = settings.Speed;
+        (_hasLibrary, _hasParts, _hasGrid, _hasHelp) = (settings.HasLibrary, settings.HasParts, settings.HasGrid, settings.HasHelp);
+    }
+
+    /// <summary>
+    /// Writes the settings as soon as one changes, so that nothing is lost when the viewer is stopped.
+    /// </summary>
+    private void SaveSettings()
+    {
+        var settings = new ViewerSettings
+        {
+            Light = Ambience.Name, Speed = _player.Speed, HasLibrary = _hasLibrary, HasParts = _hasParts, HasGrid = _hasGrid, HasHelp = _hasHelp
+        };
+        if (!_options.IsScripted && settings != _settings)
+        {
+            _settings = settings;
+            settings.Save(ViewerSettings.DefaultPath);
+        }
     }
 
     private void LoadSelection(float elapsed)

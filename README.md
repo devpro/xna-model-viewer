@@ -67,6 +67,8 @@ Tab, Shift + Tab    | Next or previous animation
 H                   | Show or hide the help
 Escape              | Quit
 
+The light, the speed and the open panels are kept for the next launch, in `%LOCALAPPDATA%\ModelViewer\settings.json` on Windows.
+
 ## Formats
 
 [Assimp](https://github.com/assimp/assimp) reads the files: FBX, glTF, OBJ, Collada, 3DS, STL, PLY, DirectX `.x`, Quake and more.
