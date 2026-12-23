@@ -1,0 +1,178 @@
+using Microsoft.Xna.Framework;
+
+namespace ModelViewer.Scene;
+
+public sealed record ModelNode(string Name, int Parent, Matrix Rest);
+
+/// <summary>
+/// Moves the vertices from the space of the mesh to the space of a node.
+/// </summary>
+public sealed record ModelBone(int Node, Matrix Offset);
+
+/// <summary>
+/// The up to four bones that a vertex follows. An unused slot has no weight.
+/// </summary>
+public record struct BoneWeights(int Bone0, int Bone1, int Bone2, int Bone3, Vector4 Weights);
+
+/// <summary>
+/// An image, either as the bytes of a file or as raw pixels when it has a size.
+/// </summary>
+public sealed record ModelImage(string Name, byte[] Data, Color[]? Pixels = null, int Width = 0, int Height = 0);
+
+public sealed record ModelMaterial(string Name, Vector3 Color, float Opacity, ModelImage? Image);
+
+/// <summary>
+/// The triangles of one mesh, with one material. A part without a bone follows its node.
+/// </summary>
+public sealed record ModelPart(
+    string Name, int Node, ModelVertex[] Vertices, int[] Indices, ModelMaterial Material, ModelBone[] Bones, BoneWeights[] Weights)
+{
+    public bool IsSkinned => Bones.Length > 0;
+}
+
+/// <summary>
+/// A model in memory, whatever the format of its file. Needs no graphics device.
+/// </summary>
+public sealed class ModelScene
+{
+    public ModelScene(
+        string name, IReadOnlyList<ModelNode> nodes, IReadOnlyList<ModelPart> parts, IReadOnlyList<AnimationClip> clips,
+        IReadOnlyList<string> warnings)
+    {
+        Name = name;
+        Nodes = nodes;
+        Parts = parts;
+        Clips = clips;
+        Warnings = warnings;
+        Bounds = ComputeBounds(ComputeMatrices([.. nodes.Select(node => node.Rest)]));
+    }
+
+    public string Name { get; }
+
+    /// <summary>
+    /// Gets the nodes, with every parent before its children.
+    /// </summary>
+    public IReadOnlyList<ModelNode> Nodes { get; }
+
+    public IReadOnlyList<ModelPart> Parts { get; }
+
+    public IReadOnlyList<AnimationClip> Clips { get; }
+
+    /// <summary>
+    /// Gets what the file asks for and the viewer does not show.
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>
+    /// Gets the box around the model at rest.
+    /// </summary>
+    public BoundingBox Bounds { get; }
+
+    public int VertexCount => Parts.Sum(part => part.Vertices.Length);
+
+    public int TriangleCount => Parts.Sum(part => part.Indices.Length / 3);
+
+    public int BoneCount => Parts.SelectMany(part => part.Bones).Select(bone => bone.Node).Distinct().Count();
+
+    /// <summary>
+    /// Places every node in the space of the model.
+    /// </summary>
+    public Matrix[] ComputeMatrices(Matrix[] pose)
+    {
+        var matrices = new Matrix[pose.Length];
+        for (var i = 0; i < pose.Length; i++)
+        {
+            var parent = Nodes[i].Parent;
+            matrices[i] = parent < 0 ? pose[i] : pose[i] * matrices[parent];
+        }
+
+        return matrices;
+    }
+
+    /// <summary>
+    /// Gets the matrices of the nodes at a time of an animation, or at rest without one.
+    /// </summary>
+    public Matrix[] Animate(AnimationClip? clip, float time)
+    {
+        Matrix[] pose = [.. Nodes.Select(node => node.Rest)];
+        clip?.Apply(time, pose);
+        return ComputeMatrices(pose);
+    }
+
+    /// <summary>
+    /// Moves the vertices of a part with its bones.
+    /// Runs on the processor, because the SkinnedEffect of MonoGame stops at 72 bones and many characters have more.
+    /// </summary>
+    public static void Skin(ModelPart part, Matrix[] nodes, ModelVertex[] result)
+    {
+        var bones = new Matrix[part.Bones.Length];
+        for (var i = 0; i < bones.Length; i++)
+        {
+            bones[i] = part.Bones[i].Offset * nodes[part.Bones[i].Node];
+        }
+
+        for (var i = 0; i < result.Length; i++)
+        {
+            var source = part.Vertices[i];
+            var weights = part.Weights[i];
+            var total = weights.Weights.X + weights.Weights.Y + weights.Weights.Z + weights.Weights.W;
+            if (total <= 0)
+            {
+                // follows the node, because no bone holds this vertex
+                result[i] = source with
+                {
+                    Position = Vector3.Transform(source.Position, nodes[part.Node]),
+                    Normal = Normalize(Vector3.TransformNormal(source.Normal, nodes[part.Node]))
+                };
+                continue;
+            }
+
+            var position = Vector3.Zero;
+            var normal = Vector3.Zero;
+            Add(weights.Bone0, weights.Weights.X / total);
+            Add(weights.Bone1, weights.Weights.Y / total);
+            Add(weights.Bone2, weights.Weights.Z / total);
+            Add(weights.Bone3, weights.Weights.W / total);
+            result[i] = source with { Position = position, Normal = Normalize(normal) };
+
+            void Add(int bone, float weight)
+            {
+                if (weight > 0)
+                {
+                    position += Vector3.Transform(source.Position, bones[bone]) * weight;
+                    normal += Vector3.TransformNormal(source.Normal, bones[bone]) * weight;
+                }
+            }
+        }
+    }
+
+    private static Vector3 Normalize(Vector3 value)
+    {
+        return value.LengthSquared() > 0 ? Vector3.Normalize(value) : Vector3.Up;
+    }
+
+    private BoundingBox ComputeBounds(Matrix[] nodes)
+    {
+        var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+        foreach (var part in Parts)
+        {
+            var vertices = part.Vertices;
+            var world = nodes[part.Node];
+            if (part.IsSkinned)
+            {
+                vertices = new ModelVertex[part.Vertices.Length];
+                Skin(part, nodes, vertices);
+                world = Matrix.Identity;
+            }
+
+            foreach (var vertex in vertices)
+            {
+                var position = Vector3.Transform(vertex.Position, world);
+                min = Vector3.Min(min, position);
+                max = Vector3.Max(max, position);
+            }
+        }
+
+        return new BoundingBox(min, max);
+    }
+}

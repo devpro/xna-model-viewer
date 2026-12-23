@@ -33,31 +33,33 @@ MonoGame Shared Library Project             | mgshared          | MonoGame/Games
 MonoGame Windows Desktop Application        | mgwindowsdx       | MonoGame/Games/Desktop/Windows
 -->
 
-## Backlog
-
-<!-- Todo 2008-12-30 -->
-
-Add new basic functionalities:
-
-- always resize the model to a unitary size
-- font support with at least coordinates and frame rate
-- build the bounding sphere around the model
-
-Change behavior:
-
-- handle keyboard input to move the model
-
-Fix problem:
-
-- better display, delimited string length and number format
-
-## Quality checks
+## Build and test
 
 ```bash
-dotnet format
-docker run --rm -v "$(pwd)":/data cytopia/yamllint .
-docker run --rm -v "$(pwd)":/workdir davidanson/markdownlint-cli2 "**/*.md"
+dotnet build
+dotnet test
 ```
+
+## Options of the viewer
+
+These options come after `--`, with the path of a model.
+
+Option                | Effect
+----------------------|--------------------------------------------------------------
+`--screenshot <file>` | Ignores the keyboard and the mouse, saves a PNG file, then exits
+`--frames 60`         | Sets the number of updates before the screenshot
+`--press B,W`         | Presses keys one after the other, before the screenshot
+
+## Roadmap
+
+1. Read DDS images, which most games of the XNA years use.
+2. Draw cut-out transparency, for hair, leaves and fences.
+3. Load in the background, so that a large file does not freeze the window.
+4. List the parts and the materials, and hide a part with a click.
+5. Add a time bar and a speed for the animations.
+6. Draw normal maps and PBR materials, with a custom shader.
+7. Play morph targets, for faces.
+8. Load animations from other files, as many packs keep them apart from the character.
 
 ## Inspirations
 
