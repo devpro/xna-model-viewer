@@ -43,9 +43,22 @@ float Highlight;
 // selects one ingredient to show, or 0 for the whole
 float Channel;
 
-// tell for each map if it uses the second coordinates: base, metal, rough, normal, then occlusion, emissive, opacity
-float4 SecondUvA;
-float3 SecondUvB;
+// place each map: how it is repeated and turned, then how it moves, and 1 at the end when it follows the second coordinates
+// have a name each, because the compiler cuts the end of an array that one of the techniques does not use
+float4 BaseTurn;
+float3 BaseMove;
+float4 MetalTurn;
+float3 MetalMove;
+float4 RoughTurn;
+float3 RoughMove;
+float4 NormalTurn;
+float3 NormalMove;
+float4 OcclusionTurn;
+float3 OcclusionMove;
+float4 EmissiveTurn;
+float3 EmissiveMove;
+float4 OpacityTurn;
+float3 OpacityMove;
 
 Texture2D BaseMap;
 Texture2D MetalMap;
@@ -286,28 +299,29 @@ float GetLight(float3 position, float3 normal)
     return light / 16;
 }
 
-float2 SelectUv(float4 uv, float isSecond)
+float2 PlaceMap(float4 uv, float4 turn, float3 move)
 {
-    return isSecond > 0.5 ? uv.zw : uv.xy;
+    float2 place = move.z > 0.5 ? uv.zw : uv.xy;
+    return float2(dot(place, turn.xy), dot(place, turn.zw)) + move.xy;
 }
 
 float4 ShadePixel(PixelInput input) : COLOR0
 {
     // 1. what is the surface here?
-    float4 image = tex2D(BaseSampler, SelectUv(input.Uv, SecondUvA.x));
-    float alpha = image.a * BaseColor.a * tex2D(OpacitySampler, SelectUv(input.Uv, SecondUvB.z)).g;
+    float4 image = tex2D(BaseSampler, PlaceMap(input.Uv, BaseTurn, BaseMove));
+    float alpha = image.a * BaseColor.a * tex2D(OpacitySampler, PlaceMap(input.Uv, OpacityTurn, OpacityMove)).g;
     clip(alpha - AlphaCutoff);
     float3 base = ToLinear(image.rgb) * ToLinear(input.Color.rgb) * BaseColor.rgb;
-    float metallic = saturate(tex2D(MetalSampler, SelectUv(input.Uv, SecondUvA.y)).b * Metallic);
+    float metallic = saturate(tex2D(MetalSampler, PlaceMap(input.Uv, MetalTurn, MetalMove)).b * Metallic);
     // keeps a little roughness, because a perfect mirror would show a lamp as a single pixel
-    float roughness = clamp(tex2D(RoughSampler, SelectUv(input.Uv, SecondUvA.z)).g * Roughness, 0.045, 1);
-    float occlusion = lerp(1, tex2D(OcclusionSampler, SelectUv(input.Uv, SecondUvB.x)).r, OcclusionStrength);
-    float3 emissive = ToLinear(tex2D(EmissiveSampler, SelectUv(input.Uv, SecondUvB.y)).rgb) * Emissive;
+    float roughness = clamp(tex2D(RoughSampler, PlaceMap(input.Uv, RoughTurn, RoughMove)).g * Roughness, 0.045, 1);
+    float occlusion = lerp(1, tex2D(OcclusionSampler, PlaceMap(input.Uv, OcclusionTurn, OcclusionMove)).r, OcclusionStrength);
+    float3 emissive = ToLinear(tex2D(EmissiveSampler, PlaceMap(input.Uv, EmissiveTurn, EmissiveMove)).rgb) * Emissive;
 
     float3 eye = normalize(EyePosition - input.WorldPosition);
     float3 normal = FaceEye(normalize(input.Normal), input.WorldPosition, eye);
     float keyLight = GetLight(input.WorldPosition, normal);
-    normal = BendNormal(normal, input.WorldPosition, SelectUv(input.Uv, SecondUvA.w));
+    normal = BendNormal(normal, input.WorldPosition, PlaceMap(input.Uv, NormalTurn, NormalMove));
 
     // metal reflects with its color and scatters nothing, the rest reflects 4 % in white and scatters its color
     float3 diffuse = base * (1 - metallic);
@@ -362,7 +376,7 @@ DepthPixel PlaceForLamp(VertexInput input)
 float4 StoreDepth(DepthPixel input) : COLOR0
 {
     // cuts the leaves out here too, or a plant would have the shadow of its cards
-    float alpha = tex2D(BaseSampler, SelectUv(input.Uv, SecondUvA.x)).a * BaseColor.a * tex2D(OpacitySampler, SelectUv(input.Uv, SecondUvB.z)).g;
+    float alpha = tex2D(BaseSampler, PlaceMap(input.Uv, BaseTurn, BaseMove)).a * BaseColor.a * tex2D(OpacitySampler, PlaceMap(input.Uv, OpacityTurn, OpacityMove)).g;
     clip(alpha - AlphaCutoff);
     return float4(input.Depth, 0, 0, 1);
 }

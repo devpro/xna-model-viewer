@@ -288,24 +288,21 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["OcclusionStrength"].SetValue(material.OcclusionStrength);
         _effect.Parameters["AlphaCutoff"].SetValue(isCutout ? material.AlphaCutoff : -1);
         _effect.Parameters["Unlit"].SetValue(material.IsUnlit ? 1f : 0f);
-        _effect.Parameters["SecondUvA"].SetValue(
-            new Vector4(IsSecond(MaterialMaps.Base), IsSecond(MaterialMaps.Metal), IsSecond(MaterialMaps.Rough), IsSecond(MaterialMaps.Normal)));
-        _effect.Parameters["SecondUvB"].SetValue(
-            new Vector3(IsSecond(MaterialMaps.Occlusion), IsSecond(MaterialMaps.Emissive), IsSecond(MaterialMaps.Opacity)));
-        SetMap("BaseMap", material.BaseMap, _white);
-        SetMap("MetalMap", material.MetalMap, _white);
-        SetMap("RoughMap", material.RoughMap, _white);
-        SetMap("NormalMap", material.NormalMap, _flat);
-        SetMap("OcclusionMap", material.OcclusionMap, _white);
-        SetMap("EmissiveMap", material.EmissiveMap, _white);
-        SetMap("OpacityMap", material.OpacityMap, _white);
+        SetMap(MaterialMap.Base, material.BaseMap, _white);
+        SetMap(MaterialMap.Metal, material.MetalMap, _white);
+        SetMap(MaterialMap.Rough, material.RoughMap, _white);
+        SetMap(MaterialMap.Normal, material.NormalMap, _flat);
+        SetMap(MaterialMap.Occlusion, material.OcclusionMap, _white);
+        SetMap(MaterialMap.Emissive, material.EmissiveMap, _white);
+        SetMap(MaterialMap.Opacity, material.OpacityMap, _white);
 
-        float IsSecond(MaterialMaps map) => material.SecondCoordinates.HasFlag(map) ? 1 : 0;
-
-        void SetMap(string name, ModelImage? map, Texture2D fallback)
+        void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback)
         {
-            var texture = hasTextures && map is not null ? _textures.GetValueOrDefault(map) : null;
-            _effect.Parameters[name].SetValue(texture ?? fallback);
+            var texture = hasTextures && image is not null ? _textures.GetValueOrDefault(image) : null;
+            var placement = material.GetPlacement(map);
+            _effect.Parameters[$"{map}Map"].SetValue(texture ?? fallback);
+            _effect.Parameters[$"{map}Turn"].SetValue(placement.Turn);
+            _effect.Parameters[$"{map}Move"].SetValue(new Vector3(placement.Move, placement.IsSecond ? 1 : 0));
         }
     }
 

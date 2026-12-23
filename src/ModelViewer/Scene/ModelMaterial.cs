@@ -21,17 +21,32 @@ public enum AlphaMode
     Blend
 }
 
-[Flags]
-public enum MaterialMaps
+public enum MaterialMap
 {
-    None = 0,
-    Base = 1,
-    Metal = 2,
-    Rough = 4,
-    Normal = 8,
-    Occlusion = 16,
-    Emissive = 32,
-    Opacity = 64
+    Base,
+    Metal,
+    Rough,
+    Normal,
+    Occlusion,
+    Emissive,
+    Opacity
+}
+
+/// <summary>
+/// Where an image goes on a surface: the coordinates that it follows, then how it is repeated, turned and moved.
+/// The turn holds the two rows of a 2 x 2 matrix.
+/// </summary>
+public sealed record MapPlacement(bool IsSecond, Vector4 Turn, Vector2 Move)
+{
+    public static MapPlacement Default { get; } = new(false, new Vector4(1, 0, 0, 1), Vector2.Zero);
+
+    /// <summary>
+    /// Gets the place in the image of the coordinates of a vertex. The shader does the same for each pixel.
+    /// </summary>
+    public Vector2 Apply(Vector2 coordinates)
+    {
+        return new Vector2((Turn.X * coordinates.X) + (Turn.Y * coordinates.Y), (Turn.Z * coordinates.X) + (Turn.W * coordinates.Y)) + Move;
+    }
 }
 
 /// <summary>
@@ -71,9 +86,9 @@ public sealed record ModelMaterial(string Name)
     public bool IsUnlit { get; init; }
 
     /// <summary>
-    /// Gets the maps that are placed with the second coordinates of the vertices, often the shadows.
+    /// Gets where the images go, for those that do not simply follow the first coordinates of the vertices.
     /// </summary>
-    public MaterialMaps SecondCoordinates { get; init; }
+    public IReadOnlyDictionary<MaterialMap, MapPlacement> Placements { get; init; } = new Dictionary<MaterialMap, MapPlacement>();
 
     public ModelImage? BaseMap { get; init; }
 
@@ -94,6 +109,11 @@ public sealed record ModelMaterial(string Name)
     public ModelImage? EmissiveMap { get; init; }
 
     public ModelImage? OpacityMap { get; init; }
+
+    public MapPlacement GetPlacement(MaterialMap map)
+    {
+        return Placements.GetValueOrDefault(map, MapPlacement.Default);
+    }
 
     public IEnumerable<ModelImage> Images =>
         new[] { BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap }.OfType<ModelImage>().Distinct();

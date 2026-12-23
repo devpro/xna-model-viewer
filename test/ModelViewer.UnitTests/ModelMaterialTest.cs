@@ -66,7 +66,28 @@ public sealed class ModelMaterialTest : IDisposable
             "normalTexture": { "index": 2, "texCoord": 1 }
             """);
 
-        material.SecondCoordinates.Should().Be(MaterialMaps.Normal);
+        material.Placements.Where(pair => pair.Value.IsSecond).Select(pair => pair.Key).Should().Equal(MaterialMap.Normal);
+    }
+
+    [Theory]
+    [InlineData(0.25f, 0.5f, 0, 1, 1)]
+    [InlineData(0, 0, 0, 3, 2)]
+    [InlineData(0.7f, 0.3f, 1.2f, 0.5f, 0.5f)]
+    [InlineData(-0.4f, 1.5f, -0.6f, 2, 5)]
+    public void Load_MovesTheTexturesAsGltfAsks(float x, float y, float angle, float width, float height)
+    {
+        _folder.Write("color.png");
+
+        var placement = LoadGltf(FormattableString.Invariant($$"""
+            "pbrMetallicRoughness": { "baseColorTexture": { "index": 0, "extensions": { "KHR_texture_transform": {
+              "offset": [{{x}}, {{y}}], "rotation": {{angle}}, "scale": [{{width}}, {{height}}] } } } }
+            """)).GetPlacement(MaterialMap.Base);
+
+        // follows the order of the specification: scale, then turn, then move
+        var scaled = new Vector2(0.3f * width, 0.8f * height);
+        var (sin, cos) = MathF.SinCos(angle);
+        var expected = new Vector2((cos * scaled.X) + (sin * scaled.Y) + x, (cos * scaled.Y) - (sin * scaled.X) + y);
+        Vector2.Distance(placement.Apply(new Vector2(0.3f, 0.8f)), expected).Should().BeLessThan(0.0001f);
     }
 
     [Fact]
@@ -128,7 +149,7 @@ public sealed class ModelMaterialTest : IDisposable
         var path = _folder.Write("model.gltf", $$"""
             {
               "asset": { "version": "2.0" },
-              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission"],
+              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_texture_transform"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],

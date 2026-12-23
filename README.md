@@ -88,5 +88,5 @@ The materials follow the metal and roughness model of glTF, with normal, occlusi
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
 Glass is drawn as a thin veil: it does not bend the light.
 
-These parts of a model are not shown yet: DDS images in BC6H or BC7, moved textures, and the extra layers of glTF such as clearcoat and sheen.
+These parts of a model are not shown yet: DDS images in BC6H or BC7, animated textures, and the extra layers of glTF such as clearcoat and sheen.
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

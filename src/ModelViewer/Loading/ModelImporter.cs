@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Assimp;
 using Assimp.Configs;
 using Microsoft.Xna.Framework;
@@ -272,14 +273,16 @@ public sealed class ModelImporter
             Emissive = ToLinear(emissive) * ReadFloat(material, "$mat.emissiveIntensity", 1),
             NormalScale = ReadFloat(material, "$tex.scale", 1, TextureType.Normals),
             OcclusionStrength = ReadFloat(material, "$tex.strength", 1, TextureType.Lightmap),
-            SecondCoordinates =
-                FindSecond(material, MaterialMaps.Base, TextureType.Diffuse, TextureType.BaseColor)
-                | FindSecond(material, MaterialMaps.Metal, TextureType.Metalness, TextureType.GltfMetallicRoughness)
-                | FindSecond(material, MaterialMaps.Rough, TextureType.Roughness, TextureType.GltfMetallicRoughness)
-                | FindSecond(material, MaterialMaps.Normal, TextureType.Normals, TextureType.NormalCamera)
-                | FindSecond(material, MaterialMaps.Occlusion, TextureType.Lightmap)
-                | FindSecond(material, MaterialMaps.Emissive, TextureType.Emissive, TextureType.EmissionColor)
-                | FindSecond(material, MaterialMaps.Opacity, TextureType.Opacity),
+            Placements = new Dictionary<MaterialMap, MapPlacement>
+            {
+                [MaterialMap.Base] = ReadPlacement(material, TextureType.Diffuse, TextureType.BaseColor),
+                [MaterialMap.Metal] = ReadPlacement(material, TextureType.Metalness, TextureType.GltfMetallicRoughness),
+                [MaterialMap.Rough] = ReadPlacement(material, TextureType.Roughness, TextureType.GltfMetallicRoughness),
+                [MaterialMap.Normal] = ReadPlacement(material, TextureType.Normals, TextureType.NormalCamera),
+                [MaterialMap.Occlusion] = ReadPlacement(material, TextureType.Lightmap),
+                [MaterialMap.Emissive] = ReadPlacement(material, TextureType.Emissive, TextureType.EmissionColor),
+                [MaterialMap.Opacity] = ReadPlacement(material, TextureType.Opacity)
+            },
             IsUnlit = ReadShading(material) == UnlitShading,
             BaseMap = baseMap,
             MetalMap = metalMap,
@@ -321,9 +324,44 @@ public sealed class ModelImporter
         return FindSlot(material, types) is not null;
     }
 
-    private static MaterialMaps FindSecond(Material material, MaterialMaps map, params ReadOnlySpan<TextureType> types)
+    private MapPlacement ReadPlacement(Material material, params ReadOnlySpan<TextureType> types)
     {
-        return FindSlot(material, types) is { UVIndex: > 0 } ? map : MaterialMaps.None;
+        if (FindSlot(material, types) is not { } slot)
+        {
+            return MapPlacement.Default;
+        }
+
+        var placement = MapPlacement.Default with { IsSecond = slot.UVIndex > 0 };
+        var name = Material.CreateFullyQualifiedName("$tex.uvtrafo", slot.TextureType, slot.TextureIndex);
+        if (material.GetProperty(name)?.RawData is not { Length: >= 5 * sizeof(float) } data)
+        {
+            return placement;
+        }
+
+        // holds the move, then the scale, then the angle
+        var values = MemoryMarshal.Cast<byte, float>(data.AsSpan());
+        if (values[0] == 0 && values[1] == 0 && values[2] == 1 && values[3] == 1 && values[4] == 0)
+        {
+            return placement;
+        }
+
+        if (!_isGltf)
+        {
+            // stays as it was, because the other formats do not agree on the direction of the move
+            _warnings.Add("Moved or repeated textures are only shown for glTF");
+            return placement;
+        }
+
+        // Assimp moves the image first, then turns and scales it around its center. glTF scales, turns, then moves from the corner.
+        var (sin, cos) = MathF.SinCos(values[4]);
+        var fromCenter = new Vector2(values[0] - 0.5f, values[1] - 0.5f);
+        return placement with
+        {
+            Turn = new Vector4(cos * values[2], sin * values[3], -sin * values[2], cos * values[3]),
+            Move = new Vector2(
+                0.5f + (values[2] * ((cos * fromCenter.X) + (sin * fromCenter.Y))),
+                0.5f + (values[3] * ((cos * fromCenter.Y) - (sin * fromCenter.X))))
+        };
     }
 
     private static int ReadShading(Material material)
