@@ -39,6 +39,11 @@ float CoatNormalScale;
 // is the color of the short fibers of a fabric, black for all the other surfaces, then how much they are ruffled
 float3 Sheen;
 float SheenRoughness;
+// is how much of the surface has a thin film, how much it bends the light, then how thick it is, in millionths of a millimeter
+float Film;
+float FilmIor;
+float ThinnestFilm;
+float ThickestFilm;
 // hides a pixel under this alpha, or no pixel at all when it is negative
 float AlphaCutoff;
 // is 1 to show the color without any light
@@ -76,6 +81,10 @@ float4 SheenColorTurn;
 float3 SheenColorMove;
 float4 SheenRoughTurn;
 float3 SheenRoughMove;
+float4 FilmTurn;
+float3 FilmMove;
+float4 FilmThicknessTurn;
+float3 FilmThicknessMove;
 
 Texture2D BaseMap;
 Texture2D MetalMap;
@@ -89,6 +98,8 @@ Texture2D CoatRoughMap;
 Texture2D CoatNormalMap;
 Texture2D SheenColorMap;
 Texture2D SheenRoughMap;
+Texture2D FilmMap;
+Texture2D FilmThicknessMap;
 Texture2D ShadowMap;
 Texture2D ReflectionPhoto;
 // is the light that comes from each side, made from the photo
@@ -106,6 +117,9 @@ sampler2D CoatRoughSampler = sampler_state { Texture = <CoatRoughMap>; };
 sampler2D CoatNormalSampler = sampler_state { Texture = <CoatNormalMap>; };
 sampler2D SheenColorSampler = sampler_state { Texture = <SheenColorMap>; };
 sampler2D SheenRoughSampler = sampler_state { Texture = <SheenRoughMap>; };
+// takes the last places: a pixel shader has 16 of them
+sampler2D FilmSampler = sampler_state { Texture = <FilmMap>; };
+sampler2D FilmThicknessSampler = sampler_state { Texture = <FilmThicknessMap>; };
 sampler2D ShadowSampler = sampler_state
 {
     Texture = <ShadowMap>;
@@ -346,6 +360,57 @@ float2 PlaceMap(float4 uv, float4 turn, float3 move)
     return float2(dot(place, turn.xy), dot(place, turn.zw)) + move.xy;
 }
 
+// Gives the color that waves of light make when a part of them goes a longer way than the others.
+// The way is in thousandths of a millimeter. The waves are summed up for the three kinds of cells of an eye.
+float3 GetWaveColor(float way, float3 shift)
+{
+    float phase = 2 * PI * way;
+    float square = phase * phase;
+    float3 eye = float3(0.84659, 1.00022, 1.00112) * cos(float3(1.6810, 1.7953, 2.2084) * phase + shift)
+                 * exp(-square * float3(0.0043278, 0.0093046, 0.0066121));
+    // is the second top of the red cells, on the blue side
+    eye.x += 0.15387 * cos(2.2399 * phase + shift.x) * exp(-square * 0.0045282);
+    return float3(dot(eye, float3(3.2404542, -1.5371385, -0.4985314)),
+                  dot(eye, float3(-0.9692660, 1.8760108, 0.0415560)),
+                  dot(eye, float3(0.0556434, -0.2040259, 1.0572252)));
+}
+
+// Gives the color that a surface reflects under a film as thin as the one of a soap bubble, with the model of Belcour and Barla.
+// A part of the light bounces on the top of the film, and a part on its bottom. The two meet again a little apart,
+// so some colors grow and others vanish. It depends on the way through the film, hence on the side it is seen from.
+float3 GetFilmMirror(float3 mirror, float normalEye, float thickness)
+{
+    // fades the film out when nearly nothing is left of it
+    float ior = lerp(1, FilmIor, smoothstep(0, 30, thickness));
+    float inside = 1 - (1 - normalEye * normalEye) / (ior * ior);
+    float normalInside = sqrt(max(inside, 0));
+    float low = pow(1 - normalEye, 5);
+
+    // what bounces on the top of the film
+    float top = pow((ior - 1) / (ior + 1), 2);
+    top = top + (1 - top) * low;
+    float through = 1 - top;
+    // what bounces on the surface under it
+    float3 root = sqrt(clamp(mirror + 0.0001, 0, 0.9999));
+    float3 baseIor = (1 + root) / (1 - root);
+    float3 bottom = (baseIor - ior) / (baseIor + ior);
+    bottom *= bottom;
+    bottom = bottom + (1 - bottom) * pow(1 - normalInside, 5);
+
+    float way = 2 * ior * thickness * 0.001 * normalInside;
+    float3 shift = PI + (baseIor < ior ? PI : 0);
+    float3 both = clamp(top * bottom, 0.00001, 0.9999);
+    float3 loop = sqrt(both);
+    float3 sum = through * through * bottom / (1 - both);
+    float3 wave = (sum - through) * loop;
+    float3 color = top + sum + wave * 2 * GetWaveColor(way, shift);
+    color += wave * loop * 2 * GetWaveColor(2 * way, 2 * shift);
+    color = inside < 0 ? 1 : saturate(color);
+    // takes away what a low angle adds, because the formulas of the light add it again
+    float lowest = min(low, 0.9999);
+    return saturate((color - lowest) / (1 - lowest));
+}
+
 // Adds the light of one lamp on the fibers of a fabric, with the formulas of Charlie (Sony) and Neubelt.
 // The fibers stand up, so they shine where the surface turns away from the eye, unlike a mirror.
 float3 AddFiberLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float roughness)
@@ -422,6 +487,18 @@ float4 ShadePixel(PixelInput input) : COLOR0
 
     // 2. and 3. what light does it get, and how much reaches the eye?
     float normalEye = saturate(dot(normal, eye));
+    float film = saturate(Film * tex2D(FilmSampler, PlaceMap(input.Uv, FilmTurn, FilmMove)).r);
+    float thickness = lerp(ThinnestFilm, ThickestFilm, tex2D(FilmThicknessSampler, PlaceMap(input.Uv, FilmThicknessTurn, FilmThicknessMove)).g);
+    // is left out on the other surfaces, because the formula is long
+    [branch]
+    if (film > 0)
+    {
+        float3 filmMirror = GetFilmMirror(mirror, normalEye, thickness);
+        mirror = lerp(mirror, filmMirror, film);
+        // scatters less, because what the film reflects does not reach the surface
+        diffuse *= 1 - film * max(filmMirror.r, max(filmMirror.g, filmMirror.b));
+    }
+
     float3 light = LightAll(normal, eye, diffuse, mirror, roughness, keyLight);
     light += diffuse * GetAmbient(normal) * occlusion;
     light += ReflectEnvironment(mirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;

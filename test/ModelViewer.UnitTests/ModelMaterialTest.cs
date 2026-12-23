@@ -130,6 +130,53 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsAThinFilm()
+    {
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
+
+        var material = LoadGltf("""
+            "extensions": { "KHR_materials_iridescence": {
+              "iridescenceFactor": 0.75, "iridescenceTexture": { "index": 0 }, "iridescenceIor": 1.5, "iridescenceThicknessMinimum": 200,
+              "iridescenceThicknessTexture": { "index": 1, "texCoord": 1, "extensions": { "KHR_texture_transform": { "scale": [2, 4] } } } } }
+            """);
+
+        (material.Film, material.FilmIor, material.ThinnestFilm, material.ThickestFilm).Should().Be((0.75f, 1.5f, 200, 400));
+        new[] { material.FilmMap, material.FilmThicknessMap }.Select(image => Path.GetFileName(image!.Name)).Should().Equal("color.png", "surface.png");
+        material.GetPlacement(MaterialMap.FilmThickness).Should().Be(MapPlacement.Create(true, Vector2.Zero, 0, new Vector2(2, 4)));
+        LoadGltf("\"name\": \"plain\"").Film.Should().Be(0);
+    }
+
+    [Fact]
+    public void Load_PutsAThinFilmOnItsMaterial_WhenTheNamesAreTheSame()
+    {
+        // gives the roughness of each material the value of its film, to tell which one it is
+        var materials = string.Join(", ", new[] { "0.25", "0.5", "0.75" }.Select(value => $$"""
+            { "name": "bubble", "pbrMetallicRoughness": { "roughnessFactor": {{value}} }, "extensions": { "KHR_materials_iridescence": { "iridescenceFactor": {{value}} } } }
+            """));
+        var positions = Convert.ToBase64String([.. new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }.SelectMany(BitConverter.GetBytes)]);
+        var path = _folder.Write("bubbles.gltf", $$"""
+            {
+              "asset": { "version": "2.0" }, "extensionsUsed": ["KHR_materials_iridescence"],
+              "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0, "children": [1] }, { "mesh": 1 }],
+              "meshes": [
+                { "primitives": [{ "attributes": { "POSITION": 0 }, "material": 2 }] },
+                { "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }
+              ],
+              "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],
+              "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+              "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0] }],
+              "materials": [{{materials}}]
+            }
+            """);
+
+        var parts = ModelImporter.Load(path).Parts;
+
+        parts.Select(part => part.Material.Roughness).Should().BeEquivalentTo([0.25f, 0.75f]);
+        parts.Should().OnlyContain(part => part.Material.Film == part.Material.Roughness);
+    }
+
+    [Fact]
     public void Load_ShowsGlassAsTransparent()
     {
         var material = LoadGltf("\"extensions\": { \"KHR_materials_transmission\": { \"transmissionFactor\": 1 } }");
@@ -188,7 +235,7 @@ public sealed class ModelMaterialTest : IDisposable
         var path = _folder.Write("model.gltf", $$"""
             {
               "asset": { "version": "2.0" },
-              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_texture_transform"],
+              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_texture_transform"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],

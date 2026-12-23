@@ -10,8 +10,19 @@
   <ItemGroup>
     <PackageReference Include="AssimpNetter" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="StbImageSharp" />
   </ItemGroup>
+  <!-- leaves out the debug symbols of SkiaSharp, which take 300 MB, and the processors that Assimp does not run on -->
+  <Target Name="LeaveOutNativeSymbols" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+        Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)', '^linux-(arm$|bionic|loongarch|musl|riscv)'))" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <EmbeddedResource Include="Icon.bmp" LogicalName="Icon.bmp" />
     <EmbeddedResource Include="Drawing\Shaders\Material.mgfxo" LogicalName="Material.mgfxo" />

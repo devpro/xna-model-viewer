@@ -1,0 +1,312 @@
+using System.Buffers.Binary;
+using System.Text.Json;
+using Microsoft.Xna.Framework;
+using ModelViewer.Scene;
+
+namespace ModelViewer.Loading;
+
+/// <summary>
+/// Reads a glTF file without Assimp, for the parts of the format that Assimp leaves out.
+/// </summary>
+public sealed class GltfFile
+{
+    public const string TransformExtension = "KHR_texture_transform";
+
+    private const uint GlbMark = 0x46546C67;
+    private const uint JsonChunk = 0x4E4F534A;
+    private const uint BinaryChunk = 0x004E4942;
+
+    private readonly string _folder;
+    private readonly byte[] _binary;
+    private readonly Dictionary<int, byte[]> _buffers = [];
+    private readonly Dictionary<int, ModelImage> _images = [];
+    private readonly Lazy<List<int>> _materialOrder;
+
+    private GltfFile(string folder, JsonElement root, byte[] binary)
+    {
+        _folder = folder;
+        _binary = binary;
+        Root = root;
+        _materialOrder = new Lazy<List<int>>(ListMaterials);
+    }
+
+    public JsonElement Root { get; }
+
+    /// <summary>
+    /// Opens a file that has one of these words, or gives nothing.
+    /// The words are looked for in the bytes first, because few files have them and some hold megabytes of JSON.
+    /// </summary>
+    public static GltfFile? Open(string path, params ReadOnlySpan<string> words)
+    {
+        var (json, binary) = Split(path);
+        foreach (var word in words)
+        {
+            if (json.Span.IndexOf(System.Text.Encoding.ASCII.GetBytes(word)) >= 0)
+            {
+                using var document = JsonDocument.Parse(json);
+                return new GltfFile(Path.GetDirectoryName(Path.GetFullPath(path))!, document.RootElement.Clone(), binary);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Follows a path from one object to the next, and gives nothing when a step is missing.
+    /// </summary>
+    public static JsonElement? Find(JsonElement element, string path)
+    {
+        foreach (var name in path.Split('/'))
+        {
+            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out element))
+            {
+                return null;
+            }
+        }
+
+        return element;
+    }
+
+    /// <summary>
+    /// Gives the place of a material in the list of Assimp, or -1 when no part uses it.
+    /// </summary>
+    public int FindMaterial(int index)
+    {
+        return _materialOrder.Value.IndexOf(index);
+    }
+
+    /// <summary>
+    /// Reads where an image goes on a surface.
+    /// </summary>
+    public static (bool IsSecond, Vector2 Move, float Angle, Vector2 Scale) ReadPlacement(JsonElement? texture)
+    {
+        if (texture is not { } info)
+        {
+            return (false, Vector2.Zero, 0, Vector2.One);
+        }
+
+        var set = Find(info, $"extensions/{TransformExtension}/texCoord") ?? Find(info, "texCoord");
+        return (
+            set?.GetInt32() > 0,
+            ReadPair("offset", 0),
+            Find(info, $"extensions/{TransformExtension}/rotation")?.GetSingle() ?? 0,
+            ReadPair("scale", 1));
+
+        Vector2 ReadPair(string name, float fallback)
+        {
+            return Find(info, $"extensions/{TransformExtension}/{name}") is { } pair ? new Vector2(pair[0].GetSingle(), pair[1].GetSingle()) : new Vector2(fallback);
+        }
+    }
+
+    /// <summary>
+    /// Reads the image of a texture. The function reads a file that is beside the model, by the path that the model gives.
+    /// </summary>
+    public ModelImage? ReadImage(JsonElement? texture, Func<string, ModelImage?> readFile)
+    {
+        if (texture is not { } info)
+        {
+            return null;
+        }
+
+        var source = Root.GetProperty("textures")[info.GetProperty("index").GetInt32()];
+        if ((Find(source, "source") ?? Find(source, "extensions/EXT_texture_webp/source")) is not { } number)
+        {
+            return null;
+        }
+
+        var index = number.GetInt32();
+        var image = Root.GetProperty("images")[index];
+        if (Find(image, "uri")?.GetString() is { } uri && !uri.StartsWith("data:", StringComparison.Ordinal))
+        {
+            return readFile(Uri.UnescapeDataString(uri));
+        }
+
+        if (!_images.TryGetValue(index, out var result))
+        {
+            result = new ModelImage($"image {index}", Find(image, "uri")?.GetString() is { } data ? ReadUri(data) : ReadView(image.GetProperty("bufferView").GetInt32()));
+            _images[index] = result;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Reads a list of up to four numbers each.
+    /// </summary>
+    public List<Vector4> ReadAccessor(int index)
+    {
+        var accessor = Root.GetProperty("accessors")[index];
+        if (accessor.TryGetProperty("sparse", out _))
+        {
+            throw new NotSupportedException("the values are sparse");
+        }
+
+        var type = accessor.GetProperty("componentType").GetInt32();
+        var size = type switch
+        {
+            5120 or 5121 => 1,
+            5122 or 5123 => 2,
+            5126 => 4,
+            _ => throw new NotSupportedException($"the values have the type {type}")
+        };
+        var count = accessor.GetProperty("count").GetInt32();
+        var width = accessor.GetProperty("type").GetString() switch
+        {
+            "SCALAR" => 1,
+            "VEC2" => 2,
+            "VEC3" => 3,
+            "VEC4" => 4,
+            var other => throw new NotSupportedException($"the values have the type {other}")
+        };
+        var view = Root.GetProperty("bufferViews")[accessor.GetProperty("bufferView").GetInt32()];
+        var start = (Find(view, "byteOffset")?.GetInt32() ?? 0) + (Find(accessor, "byteOffset")?.GetInt32() ?? 0);
+        var stride = Find(view, "byteStride")?.GetInt32() ?? size * width;
+        var data = ReadBuffer(view.GetProperty("buffer").GetInt32());
+        // is checked before the list is made, because a false count would fill the memory
+        if (count < 0 || start < 0 || stride < size * width || start + ((long)stride * Math.Max(0, count - 1)) + (size * width) > data.Length)
+        {
+            throw new InvalidDataException("the values go over the end of the file");
+        }
+
+        var values = new List<Vector4>(count);
+        Span<float> numbers = stackalloc float[4];
+        for (var i = 0; i < count; i++)
+        {
+            numbers.Clear();
+            for (var c = 0; c < width; c++)
+            {
+                numbers[c] = ReadNumber(data.AsSpan(start + (i * stride) + (c * size)), type);
+            }
+
+            values.Add(new Vector4(numbers[0], numbers[1], numbers[2], numbers[3]));
+        }
+
+        return values;
+    }
+
+    private static float ReadNumber(ReadOnlySpan<byte> data, int type)
+    {
+        // brings a whole number to the range from 0 to 1, or from -1 to 1
+        return type switch
+        {
+            5120 => Math.Max((sbyte)data[0] / 127f, -1),
+            5121 => data[0] / 255f,
+            5122 => Math.Max(BinaryPrimitives.ReadInt16LittleEndian(data) / 32767f, -1),
+            5123 => BinaryPrimitives.ReadUInt16LittleEndian(data) / 65535f,
+            _ => BinaryPrimitives.ReadSingleLittleEndian(data)
+        };
+    }
+
+    /// <summary>
+    /// Separates the JSON of a file from its binary part, which only a .glb has.
+    /// </summary>
+    private static (ReadOnlyMemory<byte> Json, byte[] Binary) Split(string path)
+    {
+        var file = File.ReadAllBytes(path);
+        if (file.Length < 12 || BinaryPrimitives.ReadUInt32LittleEndian(file) != GlbMark)
+        {
+            // leaves out the mark that some editors put at the start of a text
+            return (file.AsMemory(file.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? 3 : 0), []);
+        }
+
+        var json = ReadOnlyMemory<byte>.Empty;
+        byte[] binary = [];
+        for (var start = 12; start + 8 <= file.Length;)
+        {
+            var length = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(start)));
+            var type = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(start + 4));
+            var chunk = file.AsMemory(start + 8, length);
+            if (type == JsonChunk && json.IsEmpty)
+            {
+                json = chunk;
+            }
+            else if (type == BinaryChunk && binary.Length == 0)
+            {
+                binary = chunk.ToArray();
+            }
+
+            start = checked(start + 8 + length);
+        }
+
+        return (json, binary);
+    }
+
+    /// <summary>
+    /// Lists the materials in the order of Assimp, which reads each one when a part first uses it: the children of a node, then the node.
+    /// </summary>
+    private List<int> ListMaterials()
+    {
+        var order = new List<int>();
+        var visited = new HashSet<int>();
+        foreach (var node in Root.GetProperty("scenes")[Find(Root, "scene")?.GetInt32() ?? 0].GetProperty("nodes").EnumerateArray())
+        {
+            Visit(node.GetInt32());
+        }
+
+        return order;
+
+        void Visit(int index)
+        {
+            // stops at a node that was seen, because a damaged file can go round
+            if (!visited.Add(index))
+            {
+                return;
+            }
+
+            var node = Root.GetProperty("nodes")[index];
+            foreach (var child in Find(node, "children")?.EnumerateArray() ?? default)
+            {
+                Visit(child.GetInt32());
+            }
+
+            if (Find(node, "mesh") is not { } mesh)
+            {
+                return;
+            }
+
+            foreach (var part in Root.GetProperty("meshes")[mesh.GetInt32()].GetProperty("primitives").EnumerateArray())
+            {
+                if (Find(part, "material")?.GetInt32() is { } material && !order.Contains(material))
+                {
+                    order.Add(material);
+                }
+            }
+        }
+    }
+
+    private byte[] ReadView(int index)
+    {
+        var view = Root.GetProperty("bufferViews")[index];
+        return ReadBuffer(view.GetProperty("buffer").GetInt32())
+            .AsSpan(Find(view, "byteOffset")?.GetInt32() ?? 0, view.GetProperty("byteLength").GetInt32()).ToArray();
+    }
+
+    private byte[] ReadBuffer(int index)
+    {
+        if (!_buffers.TryGetValue(index, out var data))
+        {
+            var uri = Find(Root.GetProperty("buffers")[index], "uri")?.GetString();
+            data = uri is null ? _binary : ReadUri(uri);
+            _buffers[index] = data;
+        }
+
+        return data;
+    }
+
+    private byte[] ReadUri(string uri)
+    {
+        if (uri.StartsWith("data:", StringComparison.Ordinal))
+        {
+            return Convert.FromBase64String(uri[(uri.IndexOf(',') + 1)..]);
+        }
+
+        var path = Uri.UnescapeDataString(uri).Replace('\\', '/');
+        // never follows an absolute path: a network path in an untrusted model would send the credentials of the user to a server
+        if (path.StartsWith('/') || path.Contains(':'))
+        {
+            throw new InvalidDataException("the file names data outside its folder");
+        }
+
+        return File.ReadAllBytes(Path.Combine(_folder, path));
+    }
+}

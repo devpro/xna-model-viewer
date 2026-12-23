@@ -45,7 +45,7 @@ public sealed class GltfMaterialMovesTest : IDisposable
     }
 
     [Theory]
-    [InlineData("/materials/2/extensions/KHR_materials_iridescence/iridescenceFactor", "*iridescence*")]
+    [InlineData("/materials/2/extensions/KHR_materials_volume/thicknessFactor", "*volume*")]
     [InlineData("/nodes/0/extensions/KHR_node_visibility/visible", "*visible*")]
     [InlineData("/materials/9/pbrMetallicRoughness/metallicFactor", "*not read*")]
     public void Load_TellsWhatDoesNotChange(string pointer, string warning)
@@ -64,14 +64,14 @@ public sealed class GltfMaterialMovesTest : IDisposable
         var path = _folder.Write("model.gltf", $$"""
             {
               "buffers": [{ "byteLength": 8, "uri": "{{uri}}" }], "bufferViews": [{ "buffer": 0, "byteLength": 8 }],
-              "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR" }], "materials": [{ "name": "water" }],
+              "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR" }], "materials": [{ "name": "water" }], "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }], "meshes": [{ "primitives": [{ "material": 0 }] }],
               "animations": [{ "samplers": [{ "input": 0, "output": 0 }], "channels": [{ "sampler": 0, "target": { "path": "pointer",
                 "extensions": { "KHR_animation_pointer": { "pointer": "/materials/0/pbrMetallicRoughness/metallicFactor" } } } }] }]
             }
             """);
         var warnings = new List<string>();
 
-        GltfMaterialMoves.Read(path, [new ModelMaterial("water")], warnings).Should().BeEmpty();
+        GltfMaterialMoves.Read(GltfFile.Open(path, "KHR_animation_pointer")!, [new ModelMaterial("water")], warnings).Should().BeEmpty();
 
         warnings.Should().ContainSingle().Which.Should().Contain("outside its folder");
     }
@@ -97,7 +97,7 @@ public sealed class GltfMaterialMovesTest : IDisposable
                 { "bufferView": 2, "componentType": 5126, "count": 2, "type": "{{type}}" }
               ],
               "images": [{ "uri": "color.png" }], "textures": [{ "source": 0 }],
-              "materials": [{ "name": "stone" }, { "name": "unused" }, { "name": "water", "pbrMetallicRoughness": { "baseColorTexture": {
+              "materials": [{ "name": "stone" }, { "name": "water" }, { "name": "water", "pbrMetallicRoughness": { "baseColorTexture": {
                 "index": 0, "extensions": { "KHR_texture_transform": { "scale": [3, 3] } } } } }],
               "animations": [{ "samplers": [{ "input": 1, "output": 2, "interpolation": "{{interpolation}}" }], "channels": [{ "sampler": 0, "target": { "path": "pointer",
                 "extensions": { "KHR_animation_pointer": { "pointer": "{{pointer}}" } } } }] }]

@@ -87,15 +87,16 @@ The two skeletons need the same names of bones, whatever the size of the charact
 
 [Assimp](https://github.com/assimp/assimp) reads the files: FBX, glTF, VRM, OBJ, Collada, 3DS, STL, PLY, DirectX `.x`, Quake and more.
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
-Images are read in PNG, JPEG, TGA, BMP, PSD, GIF and DDS.
+Images are read in PNG, JPEG, TGA, BMP, PSD, GIF, DDS and WebP.
 
 Metal and other shiny surfaces reflect the photo of a room, [Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall) by Sergej Majboroda (CC0).
 The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
 The varnish of a car (clear coat) is a second shiny layer over the paint.
 Velvet and other fabrics shine on their edges (sheen).
+The colors of a soap bubble or a shell change with the side they are seen from (iridescence).
 An animation can also change the materials, such as a color or the place of an image.
 Glass is drawn as a thin veil: it does not bend the light.
 
-These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the other extra layers of glTF, such as the colors of a soap bubble (iridescence).
+These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the other extra layers of glTF, such as brushed metal (anisotropy).
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

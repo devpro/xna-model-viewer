@@ -15,7 +15,11 @@ public enum MaterialValue
     CoatRoughness,
     CoatNormalScale,
     Sheen,
-    SheenRoughness
+    SheenRoughness,
+    Film,
+    FilmIor,
+    ThinnestFilm,
+    ThickestFilm
 }
 
 /// <summary>
@@ -55,7 +59,11 @@ public sealed record ValueChange(ModelMaterial Material, MaterialValue Value, Ke
             MaterialValue.CoatRoughness => current with { CoatRoughness = value.X },
             MaterialValue.CoatNormalScale => current with { CoatNormalScale = value.X },
             MaterialValue.Sheen => current with { Sheen = color },
-            _ => current with { SheenRoughness = value.X }
+            MaterialValue.SheenRoughness => current with { SheenRoughness = value.X },
+            MaterialValue.Film => current with { Film = value.X },
+            MaterialValue.FilmIor => current with { FilmIor = value.X },
+            MaterialValue.ThinnestFilm => current with { ThinnestFilm = value.X },
+            _ => current with { ThickestFilm = value.X }
         };
     }
 }

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ModelViewer.Scene;
+using SkiaSharp;
 using StbImageSharp;
 
 namespace ModelViewer.Drawing;
@@ -36,6 +37,11 @@ public static class TextureLoader
             return new DecodedImage(pixels, width, height, IsCutout(pixels));
         }
 
+        if (IsWebp(image.Data))
+        {
+            return DecodeWebp(image.Data);
+        }
+
         var result = ImageResult.FromMemory(image.Data, ColorComponents.RedGreenBlueAlpha);
         return new DecodedImage(result.Data, result.Width, result.Height, IsCutout(result.Data));
     }
@@ -63,6 +69,30 @@ public static class TextureLoader
 
         // leaves out an image that is nearly all clear, because its alpha is then more likely unused than a shape
         return clear > count * 0.01f && clear < count * 0.98f && between < count * 0.1f;
+    }
+
+    private static bool IsWebp(ReadOnlySpan<byte> file)
+    {
+        return file.Length > 12 && file.StartsWith("RIFF"u8) && file[8..].StartsWith("WEBP"u8);
+    }
+
+    /// <summary>
+    /// Reads a WebP image, the only format that needs SkiaSharp.
+    /// </summary>
+    private static DecodedImage DecodeWebp(byte[] file)
+    {
+        using var data = SKData.CreateCopy(file);
+        using var codec = SKCodec.Create(data) ?? throw new InvalidDataException("the WebP file is damaged");
+        // keeps the colors under a clear pixel, because the alpha of some maps is only one more number
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        using var bitmap = new SKBitmap(info);
+        if (codec.GetPixels(info, bitmap.GetPixels()) != SKCodecResult.Success)
+        {
+            throw new InvalidDataException("the WebP file is damaged");
+        }
+
+        var pixels = bitmap.GetPixelSpan().ToArray();
+        return new DecodedImage(pixels, info.Width, info.Height, IsCutout(pixels));
     }
 
     /// <summary>

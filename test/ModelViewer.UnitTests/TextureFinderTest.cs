@@ -21,6 +21,7 @@ public sealed class TextureFinderTest : IDisposable
     [InlineData("SKIN.TGA", "skin.tga")]
     [InlineData("skin.psd", "skin.png")]
     [InlineData("skin.dds", "skin.png")]
+    [InlineData("skin.webp", "skin.webp")]
     public void Find_ReadsThePathsOfOldFiles(string texturePath, string file)
     {
         var expected = Path.GetFullPath(_folder.Write(file));

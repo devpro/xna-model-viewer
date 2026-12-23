@@ -25,7 +25,7 @@ public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialC
 /// </summary>
 public sealed class ModelRenderer : IDisposable
 {
-    private const int MapCount = 12;
+    private const int MapCount = 14;
 
     // is written in the shader too
     private const int ShadowMapSize = 1024;
@@ -300,6 +300,10 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["CoatNormalScale"].SetValue(material.CoatNormalScale);
         _effect.Parameters["Sheen"].SetValue(material.Sheen);
         _effect.Parameters["SheenRoughness"].SetValue(material.SheenRoughness);
+        _effect.Parameters["Film"].SetValue(material.Film);
+        _effect.Parameters["FilmIor"].SetValue(material.FilmIor);
+        _effect.Parameters["ThinnestFilm"].SetValue(material.ThinnestFilm);
+        _effect.Parameters["ThickestFilm"].SetValue(material.ThickestFilm);
         _effect.Parameters["OcclusionStrength"].SetValue(material.OcclusionStrength);
         _effect.Parameters["AlphaCutoff"].SetValue(isCutout ? material.AlphaCutoff : -1);
         _effect.Parameters["Unlit"].SetValue(material.IsUnlit ? 1f : 0f);
@@ -315,6 +319,8 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.CoatNormal, material.CoatNormalMap, _flat);
         SetMap(MaterialMap.SheenColor, material.SheenColorMap, _white);
         SetMap(MaterialMap.SheenRough, material.SheenRoughMap, _white);
+        SetMap(MaterialMap.Film, material.FilmMap, _white);
+        SetMap(MaterialMap.FilmThickness, material.FilmThicknessMap, _white);
 
         void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback)
         {

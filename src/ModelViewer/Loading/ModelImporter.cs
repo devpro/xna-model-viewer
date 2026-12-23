@@ -43,6 +43,8 @@ public sealed class ModelImporter
     private const int SheenColorSlot = 0;
     private const int SheenRoughSlot = 1;
 
+    private const string FilmExtension = "KHR_materials_iridescence";
+
     private const float Gamma = 2.2f;
 
     // keeps a part of the color of glass, which is drawn as a thin veil and does not bend the light
@@ -102,6 +104,12 @@ public sealed class ModelImporter
         // leaves out a material that no part uses, because its missing images would give a warning for nothing
         var used = _scene.Meshes.Select(mesh => mesh.MaterialIndex).ToHashSet();
         var materials = _scene.Materials.Select((material, i) => used.Contains(i) ? ReadMaterial(material) : new ModelMaterial(material.Name)).ToList();
+        var file = _isGltf ? OpenGltf() : null;
+        if (file is not null)
+        {
+            AddFilms(file, materials);
+        }
+
         var parts = _meshes
             .Where(entry => _scene.Meshes[entry.Mesh].PrimitiveType.HasFlag(PrimitiveType.Triangle))
             .Select(entry => ReadPart(entry.Node, _scene.Meshes[entry.Mesh], materials))
@@ -111,7 +119,7 @@ public sealed class ModelImporter
             throw new ModelLoadException($"{_fileName} has no triangle: it may hold only points or lines");
         }
 
-        var materialMoves = _isGltf && _scene.HasAnimations ? GltfMaterialMoves.Read(_path, materials, _warnings) : null;
+        var materialMoves = file is not null && _scene.HasAnimations ? GltfMaterialMoves.Read(file, materials, _warnings) : null;
         var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? []))], [.. _warnings.Distinct()]);
         // stops here on a damaged file, because the camera cannot frame such a size
         if (!float.IsFinite((scene.Bounds.Max - scene.Bounds.Min).Length()))
@@ -120,6 +128,71 @@ public sealed class ModelImporter
         }
 
         return scene;
+    }
+
+    /// <summary>
+    /// Opens the file a second time when it has something that Assimp leaves out.
+    /// </summary>
+    private GltfFile? OpenGltf()
+    {
+        try
+        {
+            return GltfFile.Open(_path, FilmExtension, "KHR_animation_pointer");
+        }
+        catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException or OverflowException or ArgumentException)
+        {
+            _warnings.Add($"A part of the materials is not read: {exception.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Adds the thin films (iridescence) to the materials.
+    /// </summary>
+    private void AddFilms(GltfFile file, List<ModelMaterial> materials)
+    {
+        try
+        {
+            var index = 0;
+            foreach (var source in GltfFile.Find(file.Root, "materials")?.EnumerateArray() ?? default)
+            {
+                var place = file.FindMaterial(index++);
+                if (place < 0 || place >= materials.Count || GltfFile.Find(source, $"extensions/{FilmExtension}") is not { } film)
+                {
+                    continue;
+                }
+
+                var map = GltfFile.Find(film, "iridescenceTexture");
+                var thicknessMap = GltfFile.Find(film, "iridescenceThicknessTexture");
+                materials[place] = materials[place] with
+                {
+                    // is absent by default, even when the file gives the rest
+                    Film = ReadNumber("iridescenceFactor", 0),
+                    FilmIor = ReadNumber("iridescenceIor", 1.3f),
+                    ThinnestFilm = ReadNumber("iridescenceThicknessMinimum", 100),
+                    ThickestFilm = ReadNumber("iridescenceThicknessMaximum", 400),
+                    FilmMap = file.ReadImage(map, path => ReadImage(path, isColor: false)),
+                    FilmThicknessMap = file.ReadImage(thicknessMap, path => ReadImage(path, isColor: false)),
+                    Placements = new Dictionary<MaterialMap, MapPlacement>(materials[place].Placements)
+                    {
+                        [MaterialMap.Film] = ToPlacement(map), [MaterialMap.FilmThickness] = ToPlacement(thicknessMap)
+                    }
+                };
+
+                float ReadNumber(string name, float fallback) => GltfFile.Find(film, name)?.GetSingle() ?? fallback;
+            }
+        }
+        // shows the model without its films, because a damaged file can fail in many ways
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _warnings.Add($"The thin films are not read: {exception.Message}");
+        }
+
+        static MapPlacement ToPlacement(System.Text.Json.JsonElement? texture)
+        {
+            var (isSecond, move, angle, scale) = GltfFile.ReadPlacement(texture);
+            return MapPlacement.Create(isSecond, move, angle, scale);
+        }
     }
 
     private void AddNode(Node node, int parent)

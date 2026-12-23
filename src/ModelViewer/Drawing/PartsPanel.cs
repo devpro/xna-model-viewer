@@ -139,6 +139,12 @@ public sealed class PartsPanel
             yield return $"Fibers of a fabric, ruffled {Measure(material.SheenRoughness, material.SheenRoughMap)}";
         }
 
+        if (material.Film > 0)
+        {
+            var thickness = material.FilmThicknessMap is null ? $"{material.ThickestFilm:F0}" : $"{material.ThinnestFilm:F0} to {material.ThickestFilm:F0}";
+            yield return $"Film of a soap bubble, {thickness} nm thick";
+        }
+
         if (part.Morphs.Count > 0)
         {
             yield return $"Shapes: {string.Join(", ", part.Morphs.Select(morph => morph.Name))}";

@@ -34,7 +34,9 @@ public enum MaterialMap
     CoatRough,
     CoatNormal,
     SheenColor,
-    SheenRough
+    SheenRough,
+    Film,
+    FilmThickness
 }
 
 /// <summary>
@@ -111,6 +113,26 @@ public sealed record ModelMaterial(string Name)
     public float SheenRoughness { get; init; }
 
     /// <summary>
+    /// Gets how much of the surface has a film as thin as the one of a soap bubble, whose color changes with the side it is seen from.
+    /// </summary>
+    public float Film { get; init; }
+
+    /// <summary>
+    /// Gets how much the film bends the light, from 1 for nothing.
+    /// </summary>
+    public float FilmIor { get; init; } = 1.3f;
+
+    /// <summary>
+    /// Gets how thick the film is where its image is black, in millionths of a millimeter.
+    /// </summary>
+    public float ThinnestFilm { get; init; } = 100;
+
+    /// <summary>
+    /// Gets how thick the film is where its image is white, or everywhere without an image.
+    /// </summary>
+    public float ThickestFilm { get; init; } = 400;
+
+    /// <summary>
     /// Gets if the surface shows its color without any light.
     /// </summary>
     public bool IsUnlit { get; init; }
@@ -159,6 +181,16 @@ public sealed record ModelMaterial(string Name)
     /// </summary>
     public ModelImage? SheenRoughMap { get; init; }
 
+    /// <summary>
+    /// Gets the image whose red channel tells where the film is.
+    /// </summary>
+    public ModelImage? FilmMap { get; init; }
+
+    /// <summary>
+    /// Gets the image whose green channel tells where the film is thick.
+    /// </summary>
+    public ModelImage? FilmThicknessMap { get; init; }
+
     public MapPlacement GetPlacement(MaterialMap map)
     {
         return Placements.GetValueOrDefault(map, MapPlacement.Default);
@@ -167,7 +199,8 @@ public sealed record ModelMaterial(string Name)
     public IEnumerable<ModelImage> Images =>
         new[]
             {
-                BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap, SheenColorMap, SheenRoughMap
+                BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap, SheenColorMap, SheenRoughMap,
+                FilmMap, FilmThicknessMap
             }
             .OfType<ModelImage>().Distinct();
 }
