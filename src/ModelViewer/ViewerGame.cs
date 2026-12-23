@@ -14,6 +14,9 @@ public sealed class ViewerGame : Game
 {
     private const string Title = "Model Viewer";
     private const float TurnSpeed = 0.01f;
+
+    // makes a whole turn in 40 seconds, slow enough to stay calm
+    private const float TurntableSpeed = MathHelper.TwoPi / 40;
     private const float WheelStep = 120;
     private const int Margin = 12;
     private const int PartsWheelRows = 3;
@@ -61,6 +64,9 @@ public sealed class ViewerGame : Game
     private MouseState _previousMouse;
     private int _clip;
     private int _variant;
+    private bool _isTurning;
+    private bool _hasFileLamps;
+    private float _exposure;
     private int _quarterTurns;
     private MaterialChannel _channel;
     private int _updates;
@@ -124,7 +130,7 @@ public sealed class ViewerGame : Game
     protected override void LoadContent()
     {
         // prepares the photo beside the first model, so that the window opens at once
-        _reflectionImage = Task.Run(() => ReflectionImage.Load(ReflectionMap.ReadPhoto(), ModelRenderer.KeyLamp));
+        _reflectionImage = Task.Run(() => ReflectionImage.Load(ReflectionMap.ReadPhoto(), LampSet.KeyLamp));
         _hud = new Hud(GraphicsDevice);
         _backdrop = new Backdrop(GraphicsDevice);
         _lines = new LineRenderer(GraphicsDevice);
@@ -169,6 +175,12 @@ public sealed class ViewerGame : Game
         if (!_isSeeking)
         {
             _player.Advance(elapsed);
+        }
+
+        // waits while the mouse holds the model
+        if (_isTurning && !(_isDragging && _previousMouse.LeftButton == ButtonState.Pressed))
+        {
+            _camera.Turn(TurntableSpeed * elapsed, 0);
         }
 
         Pose();
@@ -360,8 +372,16 @@ public sealed class ViewerGame : Game
         _draggedShape = null;
         _quarterTurns = 0;
         SelectVariant(_scene?.FirstVariant ?? 0);
+        // starts with the lamps of the viewer for each model, so that no file surprises the eyes
+        _hasFileLamps = false;
+        _exposure = _scene is null ? 0 : LampSet.FindExposure(_scene);
         _messages.Clear();
         _messages.AddRange(_scene?.Warnings ?? []);
+        if (_scene?.Lamps.Count > LampSet.Capacity)
+        {
+            _messages.Add($"Only {LampSet.Capacity} of the {_scene.Lamps.Count} lamps of the file are shown");
+        }
+
         _messages.AddRange(_renderer?.Warnings ?? []);
         ListClips();
         Pose();
@@ -382,6 +402,11 @@ public sealed class ViewerGame : Game
         _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
         _shapes = _scene?.AnimateMorphs(_player.Clip, _player.Time) ?? [];
         _shapeSliders?.Apply(_shapes);
+        if (_renderer is not null)
+        {
+            _renderer.Lamps = _hasFileLamps ? LampSet.FromFile(_scene!, _nodes, _world, _exposure) : LampSet.Studio;
+        }
+
         _renderer?.ChangeMaterials(_player.Clip?.ApplyMaterials(_player.Time) ?? []);
     }
 
@@ -584,6 +609,8 @@ public sealed class ViewerGame : Game
         }
 
         _player.IsPaused ^= IsPressed(Keys.Space);
+        _isTurning ^= IsPressed(Keys.O);
+        _hasFileLamps ^= IsPressed(Keys.I) && _scene is { Lamps.Count: > 0 };
         _isWireframe ^= IsPressed(Keys.W);
         _hasTextures ^= IsPressed(Keys.T);
         _hasBones ^= IsPressed(Keys.B);
@@ -896,6 +923,12 @@ public sealed class ViewerGame : Game
                 yield return new KeyHint("V", "Version", _keyboard.IsKeyDown(Keys.V));
             }
 
+            if (_scene.Lamps.Count > 0)
+            {
+                yield return new KeyHint("I", "Lamps of the file", _hasFileLamps);
+            }
+
+            yield return new KeyHint("O", "Turntable", _isTurning);
             yield return new KeyHint("Drag", "Turn");
             yield return new KeyHint("Right drag", "Move");
             yield return new KeyHint("Wheel", "Zoom");

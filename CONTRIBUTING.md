@@ -66,7 +66,7 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 
 ## Roadmap
 
-1. Draw the other extra layers of glTF, such as the light that goes through a leaf or the skin (diffuse transmission).
+1. Draw the other extra layers of glTF, such as the light that spreads inside the skin (volume scatter).
 
 ## Inspirations
 

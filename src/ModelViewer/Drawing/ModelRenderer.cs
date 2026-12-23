@@ -38,11 +38,6 @@ public sealed class ModelRenderer : IDisposable
     private const float ShadowMargin = 1.6f;
     private const float GroundSize = 5;
 
-    /// <summary>
-    /// Gets the direction of the main lamp.
-    /// </summary>
-    public static Vector3 KeyLamp { get; } = Vector3.Normalize(new Vector3(-0.53f, 0.57f, 0.63f));
-
     private static readonly VertexPosition[] s_ground =
         [new(new Vector3(-1, 0, -1)), new(new Vector3(1, 0, -1)), new(new Vector3(-1, 0, 1)), new(new Vector3(1, 0, 1))];
 
@@ -81,6 +76,11 @@ public sealed class ModelRenderer : IDisposable
     }
 
     public ModelScene Scene { get; }
+
+    /// <summary>
+    /// Gets or sets the lamps that light the model.
+    /// </summary>
+    public LampSet Lamps { get; set; } = LampSet.Studio;
 
     /// <summary>
     /// Gets or sets the version of the model to draw, or nothing for the materials of the parts.
@@ -138,9 +138,11 @@ public sealed class ModelRenderer : IDisposable
         var center = (bounds.Min + bounds.Max) / 2;
         // keeps a size for a model that is a single point
         var radius = MathF.Max(Vector3.Distance(bounds.Min, bounds.Max) / 2, 1e-4f) * ShadowMargin;
-        var shadowMatrix = Matrix.CreateLookAt(center + (KeyLamp * radius * 2), center, Vector3.Up)
+        var sun = Lamps.Sun ?? LampSet.KeyLamp;
+        // needs another top for a sun right above the model
+        var shadowMatrix = Matrix.CreateLookAt(center + (sun * radius * 2), center, MathF.Abs(sun.Y) > 0.99f ? Vector3.Forward : Vector3.Up)
                            * Matrix.CreateOrthographic(radius * 2, radius * 2, radius, radius * 3);
-        _effect.Parameters["KeyLamp"].SetValue(KeyLamp);
+        SetLamps();
         _effect.Parameters["ShadowMatrix"].SetValue(shadowMatrix);
         _effect.Parameters["ShadowTexel"].SetValue(radius * 2 / ShadowMapSize);
 
@@ -234,11 +236,17 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["PictureTop"].SetValue(new Vector4(place.M12, place.M22, place.M32, place.M42));
         _effect.Parameters["PictureDepth"].SetValue(new Vector4(place.M14, place.M24, place.M34, place.M44));
 
-        UseTechnique("Material");
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
+        var technique = "";
         foreach (var part in _parts.Where(part => IsVisible(part) && !IsBlended(part) && !IsGlass(part)))
         {
+            if (technique != GetSolidTechnique(part))
+            {
+                technique = GetSolidTechnique(part);
+                UseTechnique(technique);
+            }
+
             Draw(part, nodes, world, view * projection, options);
         }
 
@@ -247,7 +255,7 @@ public sealed class ModelRenderer : IDisposable
                      .OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
         {
             var isGlass = IsGlass(part);
-            UseTechnique(isGlass ? "Glass" : "Material");
+            UseTechnique(isGlass ? "Glass" : GetSolidTechnique(part));
             if (isGlass)
             {
                 var area = _device.Viewport.Bounds;
@@ -325,6 +333,23 @@ public sealed class ModelRenderer : IDisposable
         return GetMaterial(buffers).Transmission > 0;
     }
 
+    private string GetSolidTechnique(PartBuffers buffers)
+    {
+        return GetMaterial(buffers).Leaf > 0 ? "Leaves" : "Material";
+    }
+
+    private void SetLamps()
+    {
+        _effect.Parameters["LampCount"].SetValue((float)Lamps.Count);
+        _effect.Parameters["LampPlace"].SetValue(Lamps.Places.ToArray());
+        _effect.Parameters["LampColor"].SetValue(Lamps.Colors.ToArray());
+        _effect.Parameters["LampTarget"].SetValue(Lamps.Targets.ToArray());
+        _effect.Parameters["LampFade"].SetValue(Lamps.Fades.ToArray());
+        _effect.Parameters["Room"].SetValue(Lamps.Room);
+        _effect.Parameters["ShadowStrength"].SetValue(Lamps.Sun is null ? 0f : 1f);
+        _effect.Parameters["GroundLamps"].SetValue(Lamps.IsFromFile ? 1f : 0f);
+    }
+
     private void UseTechnique(string name)
     {
         _effect.CurrentTechnique = _effect.Techniques[name];
@@ -396,6 +421,8 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["Ior"].SetValue(material.Ior);
         _effect.Parameters["Transmission"].SetValue(material.Transmission);
         _effect.Parameters["Absorption"].SetValue(material.Absorption);
+        _effect.Parameters["Leaf"].SetValue(material.Leaf);
+        _effect.Parameters["LeafColor"].SetValue(material.LeafColor);
         _effect.Parameters["Dispersion"].SetValue(material.Dispersion);
         // shares its place in the shader with the separate opacity, which no format has at the same time
         _effect.Parameters["Anisotropy"].SetValue(material.OpacityMap is null ? material.Anisotropy : 0);
@@ -424,6 +451,8 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.FilmThickness, material.FilmThicknessMap, _white);
         SetMap(MaterialMap.Transmission, material.TransmissionMap, _white);
         SetMap(MaterialMap.Thickness, material.ThicknessMap, _white);
+        SetMap(MaterialMap.Leaf, material.LeafMap, _white);
+        SetMap(MaterialMap.LeafColor, material.LeafColorMap, _white);
 
         void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback, MaterialMap? slot = null)
         {

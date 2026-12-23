@@ -15,8 +15,21 @@ float4x4 WorldViewProjection;
 float4x4 NormalMatrix;
 float3 EyePosition;
 
-// is the direction of the main lamp, the one that casts the shadows
-float3 KeyLamp;
+// is the light of the room around the model, from 0 to 1
+float Room;
+// are the lamps: how many there are, then for each one its place, its color, where it points at, and how it fades with the distance
+// a place ends with 1 for a point, or with 0 for the direction of a lamp as far as the sun
+// a target ends with the cosine of the border of the beam, and a fade ends with how sharp this border is
+#define LAMP_COUNT 8
+float LampCount;
+float4 LampPlace[LAMP_COUNT];
+float3 LampColor[LAMP_COUNT];
+float4 LampTarget[LAMP_COUNT];
+float4 LampFade[LAMP_COUNT];
+// is 1 when the first lamp casts shadows
+float ShadowStrength;
+// is 1 when the lamps light the ground too
+float GroundLamps;
 // places a point of the world on the shadow map
 float4x4 ShadowMatrix;
 // is the size of a pixel of the shadow map, in the world
@@ -39,6 +52,9 @@ float CoatNormalScale;
 // is the color of the short fibers of a fabric, black for all the other surfaces, then how much they are ruffled
 float3 Sheen;
 float SheenRoughness;
+// is how much light comes out on the other side of a thin surface, as a leaf does, then its color
+float Leaf;
+float3 LeafColor;
 // is how much of the surface has a thin film, how much it bends the light, then how thick it is, in millionths of a millimeter
 float Film;
 float FilmIor;
@@ -109,6 +125,10 @@ float4 TransmissionTurn;
 float3 TransmissionMove;
 float4 ThicknessTurn;
 float3 ThicknessMove;
+float4 LeafTurn;
+float3 LeafMove;
+float4 LeafColorTurn;
+float3 LeafColorMove;
 float4 AnisotropyTurn;
 float3 AnisotropyMove;
 
@@ -128,6 +148,8 @@ Texture2D FilmMap;
 Texture2D FilmThicknessMap;
 Texture2D TransmissionMap;
 Texture2D ThicknessMap;
+Texture2D LeafMap;
+Texture2D LeafColorMap;
 // is the model without its glass, which the glass shows through
 Texture2D Picture;
 Texture2D ShadowMap;
@@ -148,11 +170,13 @@ sampler2D CoatNormalSampler = sampler_state { Texture = <CoatNormalMap>; };
 sampler2D SheenColorSampler = sampler_state { Texture = <SheenColorMap>; };
 sampler2D SheenRoughSampler = sampler_state { Texture = <SheenRoughMap>; };
 // takes the last places: a pixel shader has 16 of them
-// hence glass has no fibers, and the direction of a brushed metal takes the place of the opacity
+// hence glass and leaves have no fibers, and the direction of a brushed metal takes the place of the opacity
 sampler2D FilmSampler = sampler_state { Texture = <FilmMap>; };
 sampler2D FilmThicknessSampler = sampler_state { Texture = <FilmThicknessMap>; };
 sampler2D TransmissionSampler = sampler_state { Texture = <TransmissionMap>; };
 sampler2D ThicknessSampler = sampler_state { Texture = <ThicknessMap>; };
+sampler2D LeafSampler = sampler_state { Texture = <LeafMap>; };
+sampler2D LeafColorSampler = sampler_state { Texture = <LeafColorMap>; };
 sampler2D PictureSampler = sampler_state
 {
     Texture = <Picture>;
@@ -277,7 +301,7 @@ float3 ReadCopy(float2 place, float copy)
 {
     // stays half a pixel away from the copies above and under
     float y = clamp(place.y, 0.5 / REFLECTION_HEIGHT, 1 - 0.5 / REFLECTION_HEIGHT);
-    return tex2D(ReflectionSampler, float2(place.x, (copy + y) / REFLECTION_COUNT)).rgb;
+    return tex2D(ReflectionSampler, float2(place.x, (copy + y) / REFLECTION_COUNT)).rgb * Room;
 }
 
 // Gives the angle of a direction seen from above, from -PI to PI.
@@ -310,7 +334,32 @@ float3 GetAmbient(float3 n)
     float3 light = Ambient[0] + Ambient[1] * n.y + Ambient[2] * n.z + Ambient[3] * n.x;
     light += Ambient[4] * n.x * n.y + Ambient[5] * n.y * n.z + Ambient[6] * (3 * n.z * n.z - 1);
     light += Ambient[7] * n.x * n.z + Ambient[8] * (n.x * n.x - n.y * n.y);
-    return max(light, 0);
+    return max(light, 0) * Room;
+}
+
+// Gives the direction of a lamp from a point, and the light that this point gets from it.
+float3 GetLamp(float index, float3 position, out float3 direction)
+{
+    // adds all the lamps with a weight, which is zero for the others: this kind of shader cannot read an array with a number that changes
+    float4 place = 0;
+    float3 color = 0;
+    float4 target = 0;
+    float4 fade = 0;
+    [unroll]
+    for (int i = 0; i < LAMP_COUNT; i++)
+    {
+        float weight = abs(index - i) < 0.5 ? 1 : 0;
+        place += LampPlace[i] * weight;
+        color += LampColor[i] * weight;
+        target += LampTarget[i] * weight;
+        fade += LampFade[i] * weight;
+    }
+
+    float3 way = place.xyz - position * place.w;
+    float distance = max(length(way), 0.00001);
+    direction = way / distance;
+    float beam = saturate((dot(-direction, target.xyz) - target.w) * fade.w);
+    return color * beam * beam / max(fade.x + (fade.y + fade.z * distance) * distance, 0.000001);
 }
 
 // Adds one lamp, with the usual formula of games (Cook-Torrance with GGX).
@@ -332,20 +381,6 @@ float3 AddLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 
     float3 fresnel = mirror + (1 - mirror) * pow(1 - saturate(dot(eye, halfway)), 5);
 
     return (diffuse * (1 - fresnel) / PI + fresnel * distribution * shadow) * lampColor * normalLamp;
-}
-
-static const float3 KeyLampColor = float3(3.6, 3.4, 3.1);
-static const float3 SideLamp = float3(0.72, 0.34, 0.60);
-static const float3 SideLampColor = float3(0.9, 1.0, 1.2);
-static const float3 BackLamp = float3(0.45, 0.45, -0.77);
-static const float3 BackLampColor = float3(1.3, 1.4, 1.6);
-
-// Adds the three lamps: the main one, which casts the shadows, then two weak ones on the sides.
-float3 LightAll(float3 normal, float3 eye, float3 diffuse, float3 mirror, float roughness, float keyLight)
-{
-    return AddLamp(KeyLamp, KeyLampColor * keyLight, normal, eye, diffuse, mirror, roughness)
-           + AddLamp(SideLamp, SideLampColor, normal, eye, diffuse, mirror, roughness)
-           + AddLamp(BackLamp, BackLampColor, normal, eye, diffuse, mirror, roughness);
 }
 
 // Adds one lamp on a brushed surface, whose tiny lines stretch the highlight across them.
@@ -423,7 +458,7 @@ float GetLight(float3 position, float3 normal)
         }
     }
 
-    return light / 16;
+    return lerp(1, light / 16, ShadowStrength);
 }
 
 float2 PlaceMap(float4 uv, float4 turn, float3 move)
@@ -538,12 +573,9 @@ float3 AddFiberLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, fl
     return lampColor * normalLamp * distribution * shadow;
 }
 
-// Puts a layer of short fibers over a surface, as on velvet.
-float3 AddSheen(float3 under, float4 uv, float3 normal, float3 eye, float keyLight, float occlusion)
+// Puts a layer of short fibers over a surface, as on velvet. It gets the light that the lamps give to the fibers.
+float3 AddSheen(float3 under, float3 color, float roughness, float3 lamps, float3 normal, float3 eye, float occlusion)
 {
-    float3 color = Sheen * ToLinear(tex2D(SheenColorSampler, PlaceMap(uv, SheenColorTurn, SheenColorMove)).rgb);
-    // keeps the formulas away from the smooth fibers, where they are not valid
-    float roughness = clamp(SheenRoughness * tex2D(SheenRoughSampler, PlaceMap(uv, SheenRoughTurn, SheenRoughMove)).a, 0.07, 1);
     float normalEye = saturate(dot(normal, eye));
     // is how much of the light of a whole room the fibers send to the eye, with the approximation of three.js
     float2 low = float2((-339.2 * roughness + 161.4) * roughness - 25.9, (44 * roughness - 23.7) * roughness + 3.26);
@@ -551,30 +583,29 @@ float3 AddSheen(float3 under, float4 uv, float3 normal, float3 eye, float keyLig
     float2 curve = roughness < 0.25 ? low : high;
     float sent = saturate(exp(curve.x * normalEye + curve.y) + 0.1 * max(roughness - 0.25, 0));
 
-    float3 light = AddFiberLamp(KeyLamp, KeyLampColor * keyLight, normal, eye, roughness)
-                   + AddFiberLamp(SideLamp, SideLampColor, normal, eye, roughness)
-                   + AddFiberLamp(BackLamp, BackLampColor, normal, eye, roughness);
-    light += GetAmbient(normal) * sent * occlusion;
+    float3 light = lamps + GetAmbient(normal) * sent * occlusion;
     // darkens the surface under the fibers, because the light that they send back does not reach it
     return under * (1 - max(color.r, max(color.g, color.b)) * sent) + light * color;
 }
 
-// Puts a layer of varnish over a surface, as on the paint of a car.
+// Puts a layer of varnish over a surface, as on the paint of a car. It gets the light of the lamps that the varnish reflects.
 // It reflects 4 % in white, and more at a low angle. What it reflects does not reach the surface under it.
-float3 AddCoat(float3 under, float4 uv, float3 normal, float3 eye, float keyLight, float occlusion)
+static const float3 CoatMirror = float3(0.04, 0.04, 0.04);
+
+float3 AddCoat(float3 under, float coat, float roughness, float3 lamps, float3 normal, float3 eye, float occlusion)
 {
-    float coat = saturate(Coat * tex2D(CoatSampler, PlaceMap(uv, CoatTurn, CoatMove)).r);
-    float roughness = clamp(CoatRoughness * tex2D(CoatRoughSampler, PlaceMap(uv, CoatRoughTurn, CoatRoughMove)).g, 0.045, 1);
-    float3 mirror = float3(0.04, 0.04, 0.04);
     float normalEye = saturate(dot(normal, eye));
-    float3 light = LightAll(normal, eye, float3(0, 0, 0), mirror, roughness, keyLight);
-    light += ReflectEnvironment(mirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
+    float3 light = lamps + ReflectEnvironment(CoatMirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
     float lost = 0.04 + 0.96 * pow(1 - normalEye, 5);
     return under * (1 - coat * lost) + light * coat;
 }
 
-// Shades both kinds of surface. The compiler removes what the other kind needs, because isGlass is written in the code.
-float4 Shade(PixelInput input, bool isGlass)
+// Shades all the kinds of surface. The compiler removes what the other kinds need, because the kind is written in the code.
+#define SOLID 0
+#define GLASS 1
+#define LEAF 2
+
+float4 Shade(PixelInput input, int kind)
 {
     // 1. what is the surface here?
     float4 image = tex2D(BaseSampler, PlaceMap(input.Uv, BaseTurn, BaseMove));
@@ -583,7 +614,7 @@ float4 Shade(PixelInput input, bool isGlass)
     float3 base = ToLinear(image.rgb) * ToLinear(input.Color.rgb) * BaseColor.rgb;
     float4 surface = tex2D(RoughSampler, PlaceMap(input.Uv, RoughTurn, RoughMove));
     // reads both in the same image for glass, which only glTF has
-    float metallic = saturate((isGlass ? surface.b : tex2D(MetalSampler, PlaceMap(input.Uv, MetalTurn, MetalMove)).b) * Metallic);
+    float metallic = saturate((kind == GLASS ? surface.b : tex2D(MetalSampler, PlaceMap(input.Uv, MetalTurn, MetalMove)).b) * Metallic);
     // keeps a little roughness, because a perfect mirror would show a lamp as a single pixel
     float roughness = clamp(surface.g * Roughness, 0.045, 1);
     float occlusion = lerp(1, tex2D(OcclusionSampler, PlaceMap(input.Uv, OcclusionTurn, OcclusionMove)).r, OcclusionStrength);
@@ -618,7 +649,7 @@ float4 Shade(PixelInput input, bool isGlass)
 
     float3 reflected = ReflectEnvironment(mirror, roughness, normalEye);
     float3 through = 0;
-    if (isGlass)
+    if (kind == GLASS)
     {
         float transmission = saturate(Transmission * tex2D(TransmissionSampler, PlaceMap(input.Uv, TransmissionTurn, TransmissionMove)).r);
         float depth = Thickness * tex2D(ThicknessSampler, PlaceMap(input.Uv, ThicknessTurn, ThicknessMove)).g;
@@ -638,41 +669,98 @@ float4 Shade(PixelInput input, bool isGlass)
     along -= normal * dot(normal, along);
     float size = length(along);
 
-    float3 light;
     float3 reflectionNormal = normal;
-    [branch]
     // needs a direction, which a model without coordinates does not have
-    if (Anisotropy > 0 && size > 0.0001)
+    bool isBrushed = Anisotropy > 0 && size > 0.0001;
+    along = isBrushed ? along / max(size, 0.0001) : right;
+    float3 across = cross(normal, along);
+    float strength = isBrushed ? saturate(Anisotropy * lines.z) : 0;
+    float2 spread = float2(lerp(roughness * roughness, 1, strength * strength), roughness * roughness);
+    if (isBrushed)
     {
-        along /= size;
-        float3 across = cross(normal, along);
-        float strength = saturate(Anisotropy * lines.z);
-        float alphaAcross = roughness * roughness;
-        float2 spread = float2(lerp(alphaAcross, 1, strength * strength), alphaAcross);
-        light = AddBrushedLamp(KeyLamp, KeyLampColor * keyLight, normal, eye, diffuse, mirror, along, across, spread)
-                + AddBrushedLamp(SideLamp, SideLampColor, normal, eye, diffuse, mirror, along, across, spread)
-                + AddBrushedLamp(BackLamp, BackLampColor, normal, eye, diffuse, mirror, along, across, spread);
         // stretches the reflection of the room, by turning the normal to the eye around the lines
         float bend = 1 - strength * (1 - roughness);
         bend *= bend;
         float3 bent = cross(cross(across, eye), across);
         reflectionNormal = normalize(lerp(bent, normal, bend * bend));
     }
-    else
+
+    float coat = saturate(Coat * tex2D(CoatSampler, PlaceMap(input.Uv, CoatTurn, CoatMove)).r);
+    float coatRoughness = clamp(CoatRoughness * tex2D(CoatRoughSampler, PlaceMap(input.Uv, CoatRoughTurn, CoatRoughMove)).g, 0.045, 1);
+    float3 fibers = 0;
+    float fiberRoughness = 1;
+    if (kind == SOLID)
     {
-        light = LightAll(normal, eye, diffuse, mirror, roughness, keyLight);
+        fibers = Sheen * ToLinear(tex2D(SheenColorSampler, PlaceMap(input.Uv, SheenColorTurn, SheenColorMove)).rgb);
+        // keeps the formulas away from the smooth fibers, where they are not valid
+        fiberRoughness = clamp(SheenRoughness * tex2D(SheenRoughSampler, PlaceMap(input.Uv, SheenRoughTurn, SheenRoughMove)).a, 0.07, 1);
     }
 
-    light += diffuse * GetAmbient(normal) * occlusion;
-    light += reflected * GetReflection(reflect(-eye, reflectionNormal), roughness) * occlusion;
-    if (!isGlass)
+    // splits the scattered light of a leaf: a part comes back, and a part comes out on the other side
+    float3 leaf = 0;
+    if (kind == LEAF)
     {
-        light = AddSheen(light, input.Uv, normal, eye, keyLight, occlusion);
+        float leaves = saturate(Leaf * tex2D(LeafSampler, PlaceMap(input.Uv, LeafTurn, LeafMove)).a);
+        leaf = LeafColor * ToLinear(tex2D(LeafColorSampler, PlaceMap(input.Uv, LeafColorTurn, LeafColorMove)).rgb) * leaves * (1 - metallic);
+        diffuse *= 1 - leaves;
+    }
+
+    float3 light = 0;
+    float3 fiberLight = 0;
+    float3 coatLight = 0;
+    [loop]
+    for (int i = 0; i < LAMP_COUNT; i++)
+    {
+        [branch]
+        if (i < LampCount)
+        {
+            float3 lamp;
+            float3 open = GetLamp(i, input.WorldPosition, lamp);
+            // casts shadows with the first one only
+            float3 color = i == 0 ? open * keyLight : open;
+            [branch]
+            if (isBrushed)
+            {
+                light += AddBrushedLamp(lamp, color, normal, eye, diffuse, mirror, along, across, spread);
+            }
+            else
+            {
+                light += AddLamp(lamp, color, normal, eye, diffuse, mirror, roughness);
+            }
+
+            if (kind == SOLID)
+            {
+                [branch]
+                if (Sheen.r + Sheen.g + Sheen.b > 0)
+                {
+                    fiberLight += AddFiberLamp(lamp, color, normal, eye, fiberRoughness);
+                }
+            }
+
+            if (kind == LEAF)
+            {
+                // ignores the shadow, because a leaf always hides the lamp from its own other side
+                light += leaf * open * saturate(-dot(normal, lamp)) / PI;
+            }
+
+            [branch]
+            if (Coat > 0)
+            {
+                coatLight += AddLamp(lamp, color, coatNormal, eye, float3(0, 0, 0), CoatMirror, coatRoughness);
+            }
+        }
+    }
+
+    light += (diffuse * GetAmbient(normal) + leaf * GetAmbient(-normal)) * occlusion;
+    light += reflected * GetReflection(reflect(-eye, reflectionNormal), roughness) * occlusion;
+    if (kind == SOLID)
+    {
+        light = AddSheen(light, fibers, fiberRoughness, fiberLight, normal, eye, occlusion);
     }
 
     light += emissive;
-    light = AddCoat(light, input.Uv, coatNormal, eye, keyLight, occlusion);
-    through *= 1 - saturate(Coat) * (0.04 + 0.96 * pow(1 - saturate(dot(coatNormal, eye)), 5));
+    light = AddCoat(light, coat, coatRoughness, coatLight, coatNormal, eye, occlusion);
+    through *= 1 - coat * (0.04 + 0.96 * pow(1 - saturate(dot(coatNormal, eye)), 5));
 
     // 4. how to show it on a screen?
     // adds the picture at the end, because its colors are already the ones of the screen
@@ -695,12 +783,17 @@ float4 Shade(PixelInput input, bool isGlass)
 
 float4 ShadePixel(PixelInput input) : COLOR0
 {
-    return Shade(input, false);
+    return Shade(input, SOLID);
 }
 
 float4 ShadeGlass(PixelInput input) : COLOR0
 {
-    return Shade(input, true);
+    return Shade(input, GLASS);
+}
+
+float4 ShadeLeaf(PixelInput input) : COLOR0
+{
+    return Shade(input, LEAF);
 }
 
 // Draws the picture of the lamp: each pixel holds the distance of what the lamp sees first.
@@ -750,7 +843,28 @@ float4 ShadeGround(GroundPixel input) : COLOR0
     float light = GetLight(input.WorldPosition, float3(0, 1, 0));
     float fade = saturate(1 - length(input.WorldPosition - GroundCenter) / GroundRadius);
     // keeps a little light in the shadow, which the other lamps give
-    return float4(GroundColor * lerp(0.25, 1, light), smoothstep(0, 1, fade));
+    float3 strength = lerp(0.25, 1, light);
+    [branch]
+    if (GroundLamps > 0.5)
+    {
+        strength = 0.25;
+        [loop]
+        for (int i = 0; i < LAMP_COUNT; i++)
+        {
+            [branch]
+            if (i < LampCount)
+            {
+                float3 lamp;
+                float3 color = GetLamp(i, input.WorldPosition, lamp);
+                strength += color * saturate(lamp.y) * (i == 0 ? light : 1) * 0.25;
+            }
+        }
+
+        // stays calm close to a lamp
+        strength = strength / (1 + strength * 0.25);
+    }
+
+    return float4(GroundColor * strength, smoothstep(0, 1, fade));
 }
 
 technique Material
@@ -768,6 +882,15 @@ technique Glass
     {
         VertexShader = compile vs_3_0 PlaceVertex();
         PixelShader = compile ps_3_0 ShadeGlass();
+    }
+}
+
+technique Leaves
+{
+    pass Main
+    {
+        VertexShader = compile vs_3_0 PlaceVertex();
+        PixelShader = compile ps_3_0 ShadeLeaf();
     }
 }
 

@@ -211,6 +211,22 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsALeaf()
+    {
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
+
+        var material = LoadGltf("""
+            "extensions": { "KHR_materials_diffuse_transmission": {
+              "diffuseTransmissionFactor": 0.5, "diffuseTransmissionTexture": { "index": 0 },
+              "diffuseTransmissionColorFactor": [0.25, 1, 0.5], "diffuseTransmissionColorTexture": { "index": 1 } } }
+            """);
+
+        (material.Leaf, material.LeafColor).Should().Be((0.5f, new Vector3(0.25f, 1, 0.5f)));
+        new[] { material.LeafMap, material.LeafColorMap }.Select(image => Path.GetFileName(image!.Name)).Should().Equal("color.png", "surface.png");
+    }
+
+    [Fact]
     public void Load_ReadsABrushedMetal()
     {
         _folder.Write("surface.png");
@@ -274,7 +290,7 @@ public sealed class ModelMaterialTest : IDisposable
             {
               "asset": { "version": "2.0" },
               "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_materials_volume", "KHR_materials_ior", "KHR_materials_dispersion",
-                "KHR_materials_anisotropy", "KHR_texture_transform"],
+                "KHR_materials_anisotropy", "KHR_materials_diffuse_transmission", "KHR_texture_transform"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],

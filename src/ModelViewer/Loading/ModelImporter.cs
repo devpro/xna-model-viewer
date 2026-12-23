@@ -121,8 +121,11 @@ public sealed class ModelImporter
         }
 
         var materialMoves = file is not null && _scene.HasAnimations ? GltfMaterialMoves.Read(file, materials, _warnings) : null;
+        // comes before the scene, which takes the warnings as they are
+        var lamps = ReadLamps();
         var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? []))], [.. _warnings.Distinct()])
         {
+            Lamps = lamps,
             Variants = ReadVariants(variants, [.. shown.Select(entry => entry.Mesh)], parts, materials)
         };
         // stops here on a damaged file, because the camera cannot frame such a size
@@ -249,15 +252,21 @@ public sealed class ModelImporter
             TransmissionMap = ReadLayerMap("KHR_materials_transmission/transmissionTexture", MaterialMap.Transmission),
             Thickness = ReadNumber("KHR_materials_volume/thicknessFactor", 0),
             ThicknessMap = ReadLayerMap("KHR_materials_volume/thicknessTexture", MaterialMap.Thickness),
-            GlassColor = GltfFile.Find(extensions, "KHR_materials_volume/attenuationColor") is { } color
-                ? new Vector3(color[0].GetSingle(), color[1].GetSingle(), color[2].GetSingle())
-                : Vector3.One,
+            GlassColor = ReadColor("KHR_materials_volume/attenuationColor"),
             GlassDistance = ReadNumber("KHR_materials_volume/attenuationDistance", float.PositiveInfinity),
             Anisotropy = ReadNumber("KHR_materials_anisotropy/anisotropyStrength", 0),
             AnisotropyRotation = ReadNumber("KHR_materials_anisotropy/anisotropyRotation", 0),
             AnisotropyMap = ReadLayerMap("KHR_materials_anisotropy/anisotropyTexture", MaterialMap.Anisotropy),
+            Leaf = ReadNumber("KHR_materials_diffuse_transmission/diffuseTransmissionFactor", 0),
+            LeafMap = ReadLayerMap("KHR_materials_diffuse_transmission/diffuseTransmissionTexture", MaterialMap.Leaf),
+            LeafColor = ReadColor("KHR_materials_diffuse_transmission/diffuseTransmissionColorFactor"),
+            LeafColorMap = ReadLayerMap("KHR_materials_diffuse_transmission/diffuseTransmissionColorTexture", MaterialMap.LeafColor),
             Placements = placements
         };
+
+        Vector3 ReadColor(string path) => GltfFile.Find(extensions, path) is { } color
+            ? new Vector3(color[0].GetSingle(), color[1].GetSingle(), color[2].GetSingle())
+            : Vector3.One;
 
         float ReadNumber(string path, float fallback) => GltfFile.Find(extensions, path)?.GetSingle() ?? fallback;
 
@@ -646,6 +655,40 @@ public sealed class ModelImporter
 
         _warnings.Add($"Texture not found, or in a format that is not read: {path}");
         return null;
+    }
+
+    private List<ModelLamp> ReadLamps()
+    {
+        var lamps = new List<ModelLamp>();
+        foreach (var light in _scene.Lights)
+        {
+            var color = new Vector3(light.ColorDiffuse.X, light.ColorDiffuse.Y, light.ColorDiffuse.Z);
+            // skips a lamp that is off, but not the light of a whole room, whose color is in another place
+            if (color == Vector3.Zero && light.ColorAmbient == System.Numerics.Vector3.Zero)
+            {
+                continue;
+            }
+
+            var isShown = light.LightType is LightSourceType.Directional or LightSourceType.Point or LightSourceType.Spot;
+            // leaves out a damaged lamp, whose numbers would spread to the whole picture
+            if (!isShown || !_nodeIndices.TryGetValue(light.Name, out var node) || !float.IsFinite(color.LengthSquared()))
+            {
+                _warnings.Add($"Lamp that is not shown: {light.Name}");
+                continue;
+            }
+
+            var fade = new Vector3(light.AttenuationConstant, light.AttenuationLinear, light.AttenuationQuadratic);
+            // gives the angle from the middle of the beam in glTF, and the one of the whole beam in the other formats
+            var part = _isGltf ? 1 : 0.5f;
+            lamps.Add(new ModelLamp(light.Name, node, light.LightType == LightSourceType.Directional, light.Position, light.Direction, color)
+            {
+                Fade = fade.X + fade.Y + fade.Z > 0 ? fade : Vector3.UnitX,
+                InnerAngle = light.LightType == LightSourceType.Spot ? light.AngleInnerCone * part : null,
+                OuterAngle = light.AngleOuterCone * part
+            });
+        }
+
+        return lamps;
     }
 
     private AnimationClip ReadClip(Animation animation, int index, List<ModelPart> parts, List<MaterialChange> materials)

@@ -39,7 +39,9 @@ public enum MaterialMap
     FilmThickness,
     Transmission,
     Thickness,
-    Anisotropy
+    Anisotropy,
+    Leaf,
+    LeafColor
 }
 
 /// <summary>
@@ -170,6 +172,13 @@ public sealed record ModelMaterial(string Name)
     public float Dispersion { get; init; }
 
     /// <summary>
+    /// Gets how much of the scattered light comes out on the other side of a thin surface, as with a leaf, a lampshade or porcelain.
+    /// </summary>
+    public float Leaf { get; init; }
+
+    public Vector3 LeafColor { get; init; } = Vector3.One;
+
+    /// <summary>
     /// Gets how much the surface is brushed, as the bottom of a pan. Its tiny lines stretch the highlights.
     /// </summary>
     public float Anisotropy { get; init; }
@@ -249,6 +258,16 @@ public sealed record ModelMaterial(string Name)
     public ModelImage? ThicknessMap { get; init; }
 
     /// <summary>
+    /// Gets the image whose alpha channel tells where the light comes out on the other side.
+    /// </summary>
+    public ModelImage? LeafMap { get; init; }
+
+    /// <summary>
+    /// Gets the image that colors the light that comes out on the other side.
+    /// </summary>
+    public ModelImage? LeafColorMap { get; init; }
+
+    /// <summary>
     /// Gets the image whose red and green channels hold the direction of the lines, and the blue one how deep they are.
     /// </summary>
     public ModelImage? AnisotropyMap { get; init; }
@@ -262,7 +281,7 @@ public sealed record ModelMaterial(string Name)
         new[]
             {
                 BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap, SheenColorMap, SheenRoughMap,
-                FilmMap, FilmThicknessMap, TransmissionMap, ThicknessMap, AnisotropyMap
+                FilmMap, FilmThicknessMap, TransmissionMap, ThicknessMap, AnisotropyMap, LeafMap, LeafColorMap
             }
             .OfType<ModelImage>().Distinct();
 

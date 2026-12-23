@@ -16,6 +16,7 @@ public sealed class GltfMaterialMoves
     private const string FilmExtension = "extensions/KHR_materials_iridescence";
     private const string VolumeExtension = "extensions/KHR_materials_volume";
     private const string AnisotropyExtension = "extensions/KHR_materials_anisotropy";
+    private const string LeafExtension = "extensions/KHR_materials_diffuse_transmission";
     private const string TransmissionExtension = "extensions/KHR_materials_transmission";
     private const string StrengthPath = "extensions/KHR_materials_emissive_strength/emissiveStrength";
 
@@ -45,7 +46,9 @@ public sealed class GltfMaterialMoves
         [$"{VolumeExtension}/attenuationColor"] = MaterialValue.GlassColor,
         [$"{VolumeExtension}/attenuationDistance"] = MaterialValue.GlassDistance,
         [$"{AnisotropyExtension}/anisotropyStrength"] = MaterialValue.Anisotropy,
-        [$"{AnisotropyExtension}/anisotropyRotation"] = MaterialValue.AnisotropyRotation
+        [$"{AnisotropyExtension}/anisotropyRotation"] = MaterialValue.AnisotropyRotation,
+        [$"{LeafExtension}/diffuseTransmissionFactor"] = MaterialValue.Leaf,
+        [$"{LeafExtension}/diffuseTransmissionColorFactor"] = MaterialValue.LeafColor
     };
 
     private static readonly Dictionary<string, MaterialMap[]> s_maps = new()
@@ -64,7 +67,9 @@ public sealed class GltfMaterialMoves
         [$"{FilmExtension}/iridescenceThicknessTexture"] = [MaterialMap.FilmThickness],
         [$"{TransmissionExtension}/transmissionTexture"] = [MaterialMap.Transmission],
         [$"{VolumeExtension}/thicknessTexture"] = [MaterialMap.Thickness],
-        [$"{AnisotropyExtension}/anisotropyTexture"] = [MaterialMap.Anisotropy]
+        [$"{AnisotropyExtension}/anisotropyTexture"] = [MaterialMap.Anisotropy],
+        [$"{LeafExtension}/diffuseTransmissionTexture"] = [MaterialMap.Leaf],
+        [$"{LeafExtension}/diffuseTransmissionColorTexture"] = [MaterialMap.LeafColor]
     };
 
     private readonly GltfFile _file;

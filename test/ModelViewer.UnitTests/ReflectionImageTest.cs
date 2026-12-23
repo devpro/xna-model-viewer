@@ -35,10 +35,10 @@ public class ReflectionImageTest
     [Fact]
     public void Load_TurnsTheWindowsToTheLamp()
     {
-        var image = ReflectionImage.Load(ReflectionMap.ReadPhoto(), ModelRenderer.KeyLamp);
+        var image = ReflectionImage.Load(ReflectionMap.ReadPhoto(), LampSet.KeyLamp);
 
         Vector3 light = new(Sum(image.Ambient[3]), 0, Sum(image.Ambient[2]));
-        var lamp = ModelRenderer.KeyLamp with { Y = 0 };
+        var lamp = LampSet.KeyLamp with { Y = 0 };
         Vector3.Dot(Vector3.Normalize(light), Vector3.Normalize(lamp)).Should().BeGreaterThan(0.8f);
         (Sum(image.Ambient[0]) / 3).Should().BeApproximately(0.42f, 0.05f);
 

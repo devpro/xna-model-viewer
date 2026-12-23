@@ -67,6 +67,11 @@ public sealed class ModelScene
     public IReadOnlyList<AnimationClip> Clips { get; }
 
     /// <summary>
+    /// Gets the lamps that come with the model.
+    /// </summary>
+    public IReadOnlyList<ModelLamp> Lamps { get; init; } = [];
+
+    /// <summary>
     /// Gets the versions of the model, or nothing when there is only one.
     /// </summary>
     public IReadOnlyList<ModelVariant> Variants { get; init; } = [];

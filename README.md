@@ -65,6 +65,8 @@ A                   | Show all the parts again
 Drag on a shape     | Change the other shapes of the model, such as a smile, under the list of the parts. Right click to give it back to the file
 F                   | Find a model by a part of its name, or of the name of its pack
 V, Shift + V        | Next or previous version of the model, such as another paint of a car
+O                   | Turn slowly around the model, or stop
+I                   | Light the model with the lamps of its file, or with the ones of the viewer
 N                   | Change the light: evening (dark and warm), night (darker), studio (bright)
 M                   | Show the next ingredient of the material: color, normals, metal, roughness, occlusion, emission
 Space               | Play or pause the animation, also with the button beside the time
@@ -100,6 +102,8 @@ An animation can also change the materials, such as a color or the place of an i
 Glass bends and blurs what is behind it, takes a deeper color where it is thick, and can split the colors as a prism does.
 Another glass behind it is not seen through it.
 Brushed metal stretches the highlights along its lines (anisotropy).
+Leaves, paper and thin porcelain glow when a lamp is behind them (diffuse transmission).
+The lamps of a file are off at first, and the viewer adjusts their strength, as the exposure of a camera does. Up to eight of them are shown.
 
-These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the other extra layers of glTF, such as the light that goes through a leaf or the skin.
+These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the other extra layers of glTF, such as the light that spreads inside the skin (volume scatter).
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

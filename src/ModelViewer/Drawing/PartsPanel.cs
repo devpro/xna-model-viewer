@@ -149,6 +149,11 @@ public sealed class PartsPanel
             yield return $"Glass {Measure(material.Transmission, material.TransmissionMap)}, bends the light by {material.Ior:G3}";
         }
 
+        if (material.Leaf > 0)
+        {
+            yield return $"Lets light through as a leaf {Measure(material.Leaf, material.LeafMap)}";
+        }
+
         if (material.Anisotropy > 0)
         {
             yield return $"Brushed {Measure(material.Anisotropy, material.AnisotropyMap)}";

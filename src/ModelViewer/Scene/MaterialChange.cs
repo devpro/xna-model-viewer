@@ -27,7 +27,9 @@ public enum MaterialValue
     GlassDistance,
     Dispersion,
     Anisotropy,
-    AnisotropyRotation
+    AnisotropyRotation,
+    Leaf,
+    LeafColor
 }
 
 /// <summary>
@@ -79,7 +81,9 @@ public sealed record ValueChange(ModelMaterial Material, MaterialValue Value, Ke
             MaterialValue.GlassDistance => current with { GlassDistance = value.X },
             MaterialValue.Dispersion => current with { Dispersion = value.X },
             MaterialValue.Anisotropy => current with { Anisotropy = value.X },
-            _ => current with { AnisotropyRotation = value.X }
+            MaterialValue.AnisotropyRotation => current with { AnisotropyRotation = value.X },
+            MaterialValue.Leaf => current with { Leaf = value.X },
+            _ => current with { LeafColor = color }
         };
     }
 }
