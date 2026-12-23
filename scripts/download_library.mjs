@@ -23,6 +23,15 @@ const kayKit = (name, repository, commit, folders) => ({
   renames: folders.length > 1 ? { Assets: 'Props' } : {},
 });
 
+const kenney = (name, repository, commit, folder = 'models') => ({
+  name: `Kenney ${name}`,
+  url: `https://github.com/KenneyNL/Starter-Kit-${repository}`,
+  commit,
+  // keeps the page that gives the license of the models, which is not the one of the code
+  patterns: ['/README.md', `/${folder}/`, '!*.import', '!*.tres', '!*.tscn', '!collision-*'],
+  root: folder,
+});
+
 const packs = [
   kayKit('Adventurers', 'Character-Pack-Adventures', '672074b73ba276876a19e8816ecdc5241817ab47', ['Characters/gltf', 'Assets/gltf']),
   kayKit('Skeletons', 'Character-Pack-Skeletons', '15b62b9bad122f72926c10fb14d622c73819fa54', ['Characters/gltf', 'Assets/gltf']),
@@ -39,7 +48,10 @@ const packs = [
     url: 'https://github.com/KhronosGroup/glTF-Sample-Assets',
     commit: '6927e3f720516e33929f0361d564a2c075f4b3d2',
     // keeps the license of each model next to it, because they differ
-    patterns: ['/Models/*/glTF-Binary/', '/Models/*/LICENSE.md'],
+    patterns: ['/Models/*/glTF-Binary/', '/Models/*/LICENSE.md',
+      // are not there as a single file
+      ...['FlightHelmet', 'IridescenceDielectricSpheres', 'IridescenceMetallicSpheres', 'MandarinOrange', 'SciFiHelmet', 'SheenCloth', 'Sponza',
+        'StainedGlassLamp', 'Suzanne', 'TextureTransformTest'].map(name => `/Models/${name}/glTF/`)],
     root: 'Models',
   },
   {
@@ -49,6 +61,48 @@ const packs = [
     // takes the folders with a model that Assimp reads, and leaves out the copies in the format of the samples
     patterns: ['/LICENSE', ...['CloudBox', 'IslandScene', 'Lobby', 'SubD10', 'Tiger', 'Tiny', 'trees'].map(name => `/Media/${name}/`), '!*.sdkmesh'],
     root: 'Media',
+  },
+  {
+    name: 'Xbox samples',
+    url: 'https://github.com/microsoft/Xbox-GDK-Samples',
+    commit: 'b1e77b6ac10f95b07296025fda171ca2ddc42dbe',
+    patterns: ['/LICENSE', '/Media/GLTF/RampagingTRex/'],
+    root: 'Media/GLTF',
+  },
+  kenney('arena', 'Basic-Scene', 'a6927e66ff8dd8e173660ce4825abe773c65f683', 'sample/Mini Arena/Models'),
+  kenney('city', 'City-Builder', '4535092b740b378b700efd9df9e27a631815b84a'),
+  kenney('platformer', '3D-Platformer', '3fa8a04b1c01ab23db43123d4ce814a34c3fc7f0'),
+  kenney('racing', 'Racing', '2f2e5f2646dda89cb21d4e8539bab60c6e955dc8'),
+  kenney('shooter', 'FPS', '185fd2326d74a5cf858cffc616f87cf9696f9cc0'),
+  {
+    name: 'Babylon.js',
+    url: 'https://github.com/BabylonJS/Assets',
+    commit: '45ed004fdd76b7291b6ce89c511554ecd1ca1eb5',
+    patterns: ['/LICENSE', '/README.md',
+      ...['D20_Animation', 'ExplodingBarrel', 'HVGirl', 'aerobatic_plane', 'alien', 'clothFolds', 'emoji_heart', 'fish',
+        'haunted_house', 'holiday2021', 'octopus_customRig', 'pumpkinBucketCarved', 'seagulf', 'shark', 'solar_system', 'toast_acrobatics', 'ufo'].map(name => `/meshes/${name}.glb`),
+      ...['Buildings', 'DiligentKitchen', 'Lee-Perry-Smith-Head', 'Marble', 'TrailMeshSpell', 'harvard-yenching', 'pirateFort',
+        'vintageDeskFan'].map(name => `/meshes/${name}/`),
+      '/meshes/Buggy/glTF/', '/meshes/Georgia-Tech-Dragon/dragonUV.glb', '/meshes/Georgia-Tech-Dragon/licence.txt',
+      '/meshes/graveYardPack/*/*.glb', '/meshes/villagePack/*/*.glb', '!*.babylon',
+      // is packed in a way that Assimp does not read
+      '!Road corner.glb'],
+    root: 'meshes',
+  },
+  {
+    name: 'model-viewer',
+    url: 'https://github.com/google/model-viewer',
+    commit: '51288e9b4c76e279e79930b3245aa37276e7525a',
+    // leaves out the models that cannot be shared freely
+    patterns: ['/packages/shared-assets/ATTRIBUTIONS.md', ...['Astronaut', 'RobotExpressive', 'shishkebab'].map(name => `/packages/shared-assets/models/${name}.glb`)],
+    root: 'packages/shared-assets',
+  },
+  {
+    name: 'VRM avatars',
+    url: 'https://github.com/vrm-c/vrm-specification',
+    commit: '94e82dd346fa6cf0337c4421728640e5252dd38e',
+    patterns: ['Seed-san', 'VRM1_Constraint_Twist_Sample'].flatMap(name => [`/samples/${name}/README.md`, `/samples/${name}/vrm/`]),
+    root: 'samples',
   },
   {
     name: 'Old formats',
@@ -97,9 +151,9 @@ async function download(pack) {
 
     const content = join(clone, pack.root);
     const { stdout } = await git('ls-files', '-t');
-    const license = stdout.split('\n').find(line => /^H LICENSE(\.txt)?$/.test(line))?.slice(2);
-    if (license) {
-      await cp(join(clone, license), join(content, license));
+    // keeps the license next to the models
+    for (const file of stdout.split('\n').filter(line => /^H (LICENSE|README)(\.\w+)?$/.test(line)).map(line => line.slice(2))) {
+      await cp(join(clone, file), join(content, file));
     }
 
     for (const [from, to] of Object.entries(pack.renames ?? {})) {

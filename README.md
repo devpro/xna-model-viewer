@@ -12,7 +12,7 @@ It started in 2008 with the XNA Framework, and now runs on [MonoGame](https://mo
 The [.NET 10 SDK](https://dotnet.microsoft.com/download) is the only requirement to run the viewer.
 
 ```bash
-# downloads a library of about 1100 free models, once (550 MB, needs Node.js and git)
+# downloads a library of about 1400 free models, once (1.2 GB, needs Node.js and git)
 node scripts/download_library.mjs
 
 # opens the library
@@ -35,6 +35,11 @@ Pack                                 | Author                                   
 Adventurers to Space base (10 packs) | [Kay Lousberg](https://kaylousberg.com), KayKit                                  | CC0
 glTF samples                         | [Khronos Group](https://github.com/KhronosGroup/glTF-Sample-Assets) and others   | One for each model, in its `LICENSE.md`
 DirectX samples                      | [Microsoft](https://github.com/walbourn/directx-sdk-samples)                     | MIT
+Xbox samples                         | [Microsoft](https://github.com/microsoft/Xbox-GDK-Samples)                       | MIT
+Kenney arena to shooter (5 packs)    | [Kenney](https://kenney.nl)                                                      | CC0
+Babylon.js                           | [Babylon.js](https://github.com/BabylonJS/Assets) and others                     | CC-BY 4.0, or the one next to the model
+model-viewer                         | See its `ATTRIBUTIONS.md`                                                        | CC-BY or CC0
+VRM avatars                          | VirtualCast and [pixiv](https://github.com/vrm-c/vrm-specification)              | VRM Public License 1.0
 Old formats                          | [Assimp](https://github.com/assimp/assimp/tree/master/test/models) test files    | See the notes next to the models
 
 Any other folder of models that is put in `library` becomes a pack too.
@@ -80,7 +85,7 @@ The two skeletons need the same names of bones, whatever the size of the charact
 
 ## Formats
 
-[Assimp](https://github.com/assimp/assimp) reads the files: FBX, glTF, OBJ, Collada, 3DS, STL, PLY, DirectX `.x`, Quake and more.
+[Assimp](https://github.com/assimp/assimp) reads the files: FBX, glTF, VRM, OBJ, Collada, 3DS, STL, PLY, DirectX `.x`, Quake and more.
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
 Images are read in PNG, JPEG, TGA, BMP, PSD, GIF and DDS.
 
