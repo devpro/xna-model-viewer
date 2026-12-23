@@ -363,6 +363,7 @@ public sealed class ViewerGame : Game
         _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
         _shapes = _scene?.AnimateMorphs(_player.Clip, _player.Time) ?? [];
         _shapeSliders?.Apply(_shapes);
+        _renderer?.ChangeMaterials(_player.Clip?.ApplyMaterials(_player.Time) ?? []);
     }
 
     /// <summary>

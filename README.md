@@ -89,7 +89,8 @@ The materials follow the metal and roughness model of glTF, with normal, occlusi
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
 The varnish of a car (clear coat) is a second shiny layer over the paint.
 Velvet and other fabrics shine on their edges (sheen).
+An animation can also change the materials, such as a color or the place of an image.
 Glass is drawn as a thin veil: it does not bend the light.
 
-These parts of a model are not shown yet: DDS images in BC6H or BC7, animated textures, and the other extra layers of glTF, such as the colors of a soap bubble (iridescence).
+These parts of a model are not shown yet: DDS images in BC6H or BC7, and the other extra layers of glTF, such as the colors of a soap bubble (iridescence).
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

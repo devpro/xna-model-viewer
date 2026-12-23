@@ -55,19 +55,27 @@ public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<An
     {
     }
 
+    /// <summary>
+    /// Gets what changes in the materials.
+    /// </summary>
+    public IReadOnlyList<MaterialChange> Materials { get; init; } = [];
+
     // merges the times that only differ by a rounding error
     private const float KeyPrecision = 0.001f;
+
+    private IReadOnlyList<float>? _keyTimes;
 
     /// <summary>
     /// Gets the times at which the file gives a pose. The viewer computes everything in between.
     /// </summary>
-    public IReadOnlyList<float> KeyTimes { get; } =
+    public IReadOnlyList<float> KeyTimes => _keyTimes ??=
     [
         .. Channels
             .SelectMany(channel => channel.Positions.Select(key => key.Time)
                 .Concat(channel.Rotations.Select(key => key.Time))
                 .Concat(channel.Scales.Select(key => key.Time)))
             .Concat(Morphs.SelectMany(channel => channel.Keys.Select(key => key.Time)))
+            .Concat(Materials.SelectMany(channel => channel.Times))
             .Where(time => time >= 0 && time <= Duration)
             .DistinctBy(time => MathF.Round(time / KeyPrecision))
             .Order()
@@ -90,6 +98,22 @@ public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<An
             var values = channel.Evaluate(loopTime);
             values.AsSpan(0, Math.Min(values.Length, weights[channel.Part].Length)).CopyTo(weights[channel.Part]);
         }
+    }
+
+    /// <summary>
+    /// Gives the materials that differ at this time from what the file gives at rest.
+    /// </summary>
+    public Dictionary<ModelMaterial, ModelMaterial> ApplyMaterials(float time)
+    {
+        var loopTime = GetLoopTime(time);
+        // compares the objects, because two materials can hold the same values
+        var changes = new Dictionary<ModelMaterial, ModelMaterial>(ReferenceEqualityComparer.Instance);
+        foreach (var channel in Materials)
+        {
+            changes[channel.Material] = channel.Apply(changes.GetValueOrDefault(channel.Material, channel.Material), loopTime);
+        }
+
+        return changes;
     }
 
     private float GetLoopTime(float time)

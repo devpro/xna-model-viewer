@@ -55,6 +55,7 @@ public sealed class ModelRenderer : IDisposable
     private readonly Dictionary<ModelImage, Texture2D> _textures = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ModelImage> _cutouts = new(ReferenceEqualityComparer.Instance);
     private readonly List<string> _warnings = [];
+    private IReadOnlyDictionary<ModelMaterial, ModelMaterial> _changes = new Dictionary<ModelMaterial, ModelMaterial>();
     private readonly RasterizerState _solid = new() { CullMode = CullMode.None };
     private readonly RasterizerState _wireframe = new() { CullMode = CullMode.None, FillMode = FillMode.WireFrame };
 
@@ -73,6 +74,14 @@ public sealed class ModelRenderer : IDisposable
     }
 
     public ModelScene Scene { get; }
+
+    /// <summary>
+    /// Replaces some materials by what an animation makes of them at this moment.
+    /// </summary>
+    public void ChangeMaterials(IReadOnlyDictionary<ModelMaterial, ModelMaterial> changes)
+    {
+        _changes = changes;
+    }
 
     /// <summary>
     /// Gets the images that the graphics card could not take.
@@ -275,8 +284,9 @@ public sealed class ModelRenderer : IDisposable
         DrawTriangles(buffers);
     }
 
-    private void SetMaterial(ModelMaterial material, bool hasTextures)
+    private void SetMaterial(ModelMaterial source, bool hasTextures)
     {
+        var material = _changes.GetValueOrDefault(source, source);
         var isCutout = material.AlphaMode == AlphaMode.Cutout
                        || (material.AlphaMode == AlphaMode.Unknown && material.BaseMap is { } image
                            && _cutouts.Contains(image));

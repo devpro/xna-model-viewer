@@ -46,6 +46,15 @@ public sealed record MapPlacement(bool IsSecond, Vector4 Turn, Vector2 Move)
     public static MapPlacement Default { get; } = new(false, new Vector4(1, 0, 0, 1), Vector2.Zero);
 
     /// <summary>
+    /// Follows the order of glTF: repeats the image, then turns it, then moves it.
+    /// </summary>
+    public static MapPlacement Create(bool isSecond, Vector2 move, float angle, Vector2 scale)
+    {
+        var (sin, cos) = MathF.SinCos(angle);
+        return new MapPlacement(isSecond, new Vector4(cos * scale.X, sin * scale.Y, -sin * scale.X, cos * scale.Y), move);
+    }
+
+    /// <summary>
     /// Gets the place in the image of the coordinates of a vertex. The shader does the same for each pixel.
     /// </summary>
     public Vector2 Apply(Vector2 coordinates)

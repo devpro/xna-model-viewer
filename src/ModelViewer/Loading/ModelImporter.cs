@@ -48,6 +48,7 @@ public sealed class ModelImporter
     // keeps a part of the color of glass, which is drawn as a thin veil and does not bend the light
     private const float GlassClearness = 0.75f;
 
+    private readonly string _path;
     private readonly string _folder;
     private readonly string _fileName;
     private readonly bool _isGltf;
@@ -62,9 +63,10 @@ public sealed class ModelImporter
     private ModelImporter(Assimp.Scene scene, string path)
     {
         _scene = scene;
+        _path = path;
         _folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         _fileName = Path.GetFileName(path);
-        _isGltf = Path.GetExtension(path).ToLowerInvariant() is ".gltf" or ".glb";
+        _isGltf = Path.GetExtension(path).ToLowerInvariant() is ".gltf" or ".glb" or ".vrm";
         _defaultRate = Path.GetExtension(path).Equals(".x", StringComparison.OrdinalIgnoreCase) ? DirectXTicksPerSecond : DefaultTicksPerSecond;
     }
 
@@ -109,7 +111,8 @@ public sealed class ModelImporter
             throw new ModelLoadException($"{_fileName} has no triangle: it may hold only points or lines");
         }
 
-        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts))], [.. _warnings.Distinct()]);
+        var materialMoves = _isGltf && _scene.HasAnimations ? GltfMaterialMoves.Read(_path, materials, _warnings) : null;
+        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? []))], [.. _warnings.Distinct()]);
         // stops here on a damaged file, because the camera cannot frame such a size
         if (!float.IsFinite((scene.Bounds.Max - scene.Bounds.Min).Length()))
         {
@@ -480,7 +483,7 @@ public sealed class ModelImporter
         return null;
     }
 
-    private AnimationClip ReadClip(Animation animation, int index, List<ModelPart> parts)
+    private AnimationClip ReadClip(Animation animation, int index, List<ModelPart> parts, List<MaterialChange> materials)
     {
         var rate = animation.TicksPerSecond > 0 ? animation.TicksPerSecond : _defaultRate;
         var channels = animation.NodeAnimationChannels
@@ -492,7 +495,9 @@ public sealed class ModelImporter
                 [.. channel.ScalingKeys.Select(key => new Key<Vector3>(ToSeconds(key.Time), key.Value))]))
             .ToList();
         var name = string.IsNullOrWhiteSpace(animation.Name) ? $"Animation {index + 1}" : animation.Name;
-        return new AnimationClip(name, ToSeconds(animation.DurationInTicks), channels, [.. animation.MeshMorphAnimationChannels.SelectMany(ReadMorphChannels)]);
+        // is longer than what Assimp tells when the materials go on after the nodes
+        var duration = materials.SelectMany(channel => channel.Times).Append(ToSeconds(animation.DurationInTicks)).Max();
+        return new AnimationClip(name, duration, channels, [.. animation.MeshMorphAnimationChannels.SelectMany(ReadMorphChannels)]) { Materials = materials };
 
         IEnumerable<MorphChannel> ReadMorphChannels(MeshMorphAnimationChannel channel)
         {
