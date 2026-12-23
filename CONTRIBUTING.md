@@ -66,9 +66,8 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 
 ## Roadmap
 
-1. Read DDS images, which most games of the XNA years use.
-2. Reflect a real photo instead of the formulas of the shader.
-3. Play morph targets, for faces.
+1. Reflect a real photo instead of the formulas of the shader.
+2. Play morph targets, for faces.
 
 ## Inspirations
 

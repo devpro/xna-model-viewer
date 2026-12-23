@@ -30,6 +30,12 @@ public static class TextureLoader
             return new DecodedImage(bytes, image.Width, image.Height, IsCutout(bytes));
         }
 
+        if (DdsReader.IsDds(image.Data))
+        {
+            var (pixels, width, height) = DdsReader.Read(image.Data);
+            return new DecodedImage(pixels, width, height, IsCutout(pixels));
+        }
+
         var result = ImageResult.FromMemory(image.Data, ColorComponents.RedGreenBlueAlpha);
         return new DecodedImage(result.Data, result.Width, result.Height, IsCutout(result.Data));
     }

@@ -80,11 +80,11 @@ The two skeletons need the same names of bones, whatever the size of the charact
 
 [Assimp](https://github.com/assimp/assimp) reads the files: FBX, glTF, OBJ, Collada, 3DS, STL, PLY, DirectX `.x`, Quake and more.
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
-Images are read in PNG, JPEG, TGA, BMP, PSD and GIF.
+Images are read in PNG, JPEG, TGA, BMP, PSD, GIF and DDS.
 
 The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
 Glass is drawn as a thin veil: it does not bend the light.
 
-These parts of a model are not shown yet: DDS images, morph targets, moved textures, and the extra layers of glTF such as clearcoat and sheen.
+These parts of a model are not shown yet: DDS images in BC6H or BC7, morph targets, moved textures, and the extra layers of glTF such as clearcoat and sheen.
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

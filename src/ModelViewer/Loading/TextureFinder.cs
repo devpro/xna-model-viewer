@@ -5,7 +5,7 @@ namespace ModelViewer.Loading;
 /// </summary>
 public static class TextureFinder
 {
-    private static readonly string[] s_readableExtensions = [".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif"];
+    private static readonly string[] s_readableExtensions = [".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".dds"];
 
     // goes down a few levels only, because a model may lie in a folder as large as the downloads
     private static readonly EnumerationOptions s_search = new()

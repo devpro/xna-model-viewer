@@ -39,10 +39,10 @@ public sealed class TextureFinderTest : IDisposable
 
     [Theory]
     [InlineData("lost.png")]
-    [InlineData("skin.dds")]
+    [InlineData("skin.xcf")]
     public void Find_ReturnsNothing_WithoutAReadableImage(string texturePath)
     {
-        _folder.Write("skin.dds");
+        _folder.Write("skin.xcf");
 
         TextureFinder.Find(_folder.Path, texturePath).Should().BeNull();
     }
