@@ -47,6 +47,9 @@ public sealed class ModelScene
     /// </summary>
     public IReadOnlyList<ModelNode> Nodes { get; }
 
+    /// <summary>
+    /// Gets the parts. There is none in a file that only holds animations for another one.
+    /// </summary>
     public IReadOnlyList<ModelPart> Parts { get; }
 
     public IReadOnlyList<AnimationClip> Clips { get; }
@@ -72,10 +75,15 @@ public sealed class ModelScene
     /// </summary>
     public Matrix[] ComputeMatrices(Matrix[] pose)
     {
+        return ComputeMatrices(Nodes, pose);
+    }
+
+    public static Matrix[] ComputeMatrices(IReadOnlyList<ModelNode> nodes, Matrix[] pose)
+    {
         var matrices = new Matrix[pose.Length];
         for (var i = 0; i < pose.Length; i++)
         {
-            var parent = Nodes[i].Parent;
+            var parent = nodes[i].Parent;
             matrices[i] = parent < 0 ? pose[i] : pose[i] * matrices[parent];
         }
 
@@ -146,6 +154,11 @@ public sealed class ModelScene
 
     private BoundingBox ComputeBounds(Matrix[] nodes)
     {
+        if (Parts.Count == 0)
+        {
+            return new BoundingBox(Vector3.Zero, Vector3.Zero);
+        }
+
         var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
         foreach (var part in Parts)
         {

@@ -45,6 +45,9 @@ public sealed class ViewerGame : Game
     private ModelScene? _scene;
     private ModelRenderer? _renderer;
     private PartsPanel? _parts;
+    private MoveSet? _moves;
+    private string? _movesMessage;
+    private List<Move> _clips = [];
     private Matrix[] _nodes = [];
     private Matrix _world = Matrix.Identity;
     private BoundingBox _bounds;
@@ -284,8 +287,16 @@ public sealed class ViewerGame : Game
             {
                 if (loading.Advance(GraphicsDevice, s_loadingBudget) is { } renderer)
                 {
-                    Show(renderer);
                     _loading = null;
+                    if (renderer.Scene.Parts.Count > 0)
+                    {
+                        Show(renderer);
+                    }
+                    else
+                    {
+                        UseMoves(renderer.Scene);
+                        renderer.Dispose();
+                    }
                 }
             }
             catch (ModelLoadException exception)
@@ -315,13 +326,82 @@ public sealed class ViewerGame : Game
         _renderer = renderer;
         _scene = renderer?.Scene;
         _parts = _scene is null ? null : new PartsPanel(_scene);
-        (_clip, _quarterTurns, _isSeeking) = (0, 0, false);
-        _player.Play(_scene?.Clips.FirstOrDefault());
+        _quarterTurns = 0;
         _messages.Clear();
         _messages.AddRange(_scene?.Warnings ?? []);
         _messages.AddRange(_renderer?.Warnings ?? []);
+        ListClips();
         _nodes = _scene?.Animate(_player.Clip, 0) ?? [];
         PlaceModel();
+    }
+
+    /// <summary>
+    /// Takes a file that only holds animations, and plays them on the model that is on the screen.
+    /// </summary>
+    private void UseMoves(ModelScene source)
+    {
+        _moves = MoveSet.From(source);
+        _messages.Clear();
+        ListClips();
+        if (_scene is null)
+        {
+            _messages.Add($"{source.Name} holds only animations. Open a character to see them.");
+        }
+    }
+
+    /// <summary>
+    /// Lists the animations of the model, then the kept ones, and selects the first of the kept ones.
+    /// </summary>
+    private void ListClips()
+    {
+        _clips = [.. _scene?.Clips.Select(clip => new Move(clip.Name, null, new Lazy<AnimationClip>(clip))) ?? []];
+        _movesMessage = null;
+        _isSeeking = false;
+        var first = 0;
+        // leaves out a scenery, where nobody expects a move
+        if (_moves is { } moves && _scene is { } scene && moves.Name != scene.Name && (scene.BoneCount > 0 || scene.Clips.Count > 0))
+        {
+            if (MoveTransfer.TryCreate(moves, scene) is { } transfer)
+            {
+                first = _clips.Count;
+                // converts an animation when it is played, because a character can have a hundred of them
+                _clips.AddRange(moves.Clips.Select(clip => new Move(clip.Name, moves.Name, new Lazy<AnimationClip>(() => transfer.Convert(clip)))));
+            }
+            else
+            {
+                _movesMessage = $"The moves of {moves.Name} are for another kind of skeleton";
+            }
+        }
+
+        SelectClip(first);
+    }
+
+    private void SelectClip(int index)
+    {
+        _clip = index;
+        _player.Play(index < _clips.Count ? _clips[index].Clip.Value : null);
+    }
+
+    /// <summary>
+    /// Keeps the animations of this model for the next ones, or forgets the kept ones.
+    /// </summary>
+    private void KeepMoves()
+    {
+        if (_scene is not { } scene)
+        {
+            return;
+        }
+
+        if (_moves is not null && (_moves.Name == scene.Name || scene.Clips.Count == 0))
+        {
+            _moves = null;
+            ListClips();
+        }
+        else if (scene.Clips.Count > 0)
+        {
+            _moves = MoveSet.From(scene);
+            ListClips();
+        }
     }
 
     /// <summary>
@@ -408,11 +488,15 @@ public sealed class ViewerGame : Game
             _ambience = (_ambience + 1) % Ambience.All.Count;
         }
 
-        if (IsPressed(Keys.Tab) && _scene is { Clips.Count: > 0 })
+        if (IsPressed(Keys.K))
+        {
+            KeepMoves();
+        }
+
+        if (IsPressed(Keys.Tab) && _clips.Count > 0)
         {
             var isBackward = _keyboard.IsKeyDown(Keys.LeftShift) || _keyboard.IsKeyDown(Keys.RightShift);
-            _clip = (_clip + (isBackward ? _scene.Clips.Count - 1 : 1)) % _scene.Clips.Count;
-            _player.Play(_scene.Clips[_clip]);
+            SelectClip((_clip + (isBackward ? _clips.Count - 1 : 1)) % _clips.Count);
         }
 
         var frames = ReadStep(Keys.Left, Keys.Right, elapsed, ref _frameRepeatDelay);
@@ -716,7 +800,7 @@ public sealed class ViewerGame : Game
             yield return new KeyHint("Drag", "Turn");
             yield return new KeyHint("Right drag", "Move");
             yield return new KeyHint("Wheel", "Zoom");
-            yield return new KeyHint("R", "Reset view", _keyboard.IsKeyDown(Keys.R));
+            yield return new KeyHint("R", "Reset", _keyboard.IsKeyDown(Keys.R));
             yield return new KeyHint("U", "Up axis", _quarterTurns > 0);
             yield return new KeyHint("W", "Wireframe", _isWireframe);
             yield return new KeyHint("M", $"View: {_channel}", _channel != MaterialChannel.Material);
@@ -731,22 +815,27 @@ public sealed class ViewerGame : Game
                 yield return new KeyHint("B", "Bones", _hasBones);
             }
 
-            if (_scene.Clips.Count > 0)
+            if (_clips.Count > 0)
             {
                 yield return new KeyHint("Space", _player.IsPaused ? "Play" : "Pause");
                 yield return new KeyHint("Left/Right", "Frame", _keyboard.IsKeyDown(Keys.Left) || _keyboard.IsKeyDown(Keys.Right));
                 yield return new KeyHint("S", "Speed", _player.Speed != 1);
             }
 
-            if (_scene.Clips.Count > 1)
+            if (_scene.Clips.Count > 0 || _moves is not null)
             {
-                yield return new KeyHint("Tab", "Next animation", _keyboard.IsKeyDown(Keys.Tab));
+                yield return new KeyHint("K", _moves is null ? "Keep moves" : $"Moves: {LibraryPanel.Shorten(_moves.Name, 200)}", _moves is not null);
+            }
+
+            if (_clips.Count > 1)
+            {
+                yield return new KeyHint("Tab", "Next", _keyboard.IsKeyDown(Keys.Tab));
             }
         }
 
         yield return new KeyHint("N", $"Light: {Ambience.Name}");
-        yield return new KeyHint("Drop a file", "Open");
-        yield return new KeyHint("H", "Hide help");
+        yield return new KeyHint("Drop", "Open a file");
+        yield return new KeyHint("H", "Hide");
         yield return new KeyHint("Esc", _library.Filter.Length > 0 ? "Clear" : "Quit");
     }
 
@@ -775,7 +864,7 @@ public sealed class ViewerGame : Game
             Write($"Size {size.X:G4} x {size.Y:G4} x {size.Z:G4}, ground square {LineRenderer.GetGridStep(_bounds):G4}", Color.LightGray);
             if (_player.Clip is { } clip)
             {
-                Write($"{clip.Name} ({_clip + 1}/{scene.Clips.Count}), {clip.KeyTimes.Count} poses in the file", Color.LightGreen);
+                Write($"{clip.Name} ({_clip + 1}/{_clips.Count}), {clip.KeyTimes.Count} poses in {_clips[_clip].Source ?? "the file"}", Color.LightGreen);
             }
         }
 
@@ -789,7 +878,7 @@ public sealed class ViewerGame : Game
             Write("More models: node scripts/download_library.mjs", Color.LightSkyBlue);
         }
 
-        foreach (var message in _messages)
+        foreach (var message in _messages.Concat(_movesMessage is null ? [] : [_movesMessage]))
         {
             Write(message, Color.Orange);
         }
@@ -824,4 +913,9 @@ public sealed class ViewerGame : Game
         using var stream = File.Create(path);
         texture.SaveAsPng(stream, width, height);
     }
+
+    /// <summary>
+    /// An animation in the list. The source is the file that it comes from, when it is not the one of the model.
+    /// </summary>
+    private sealed record Move(string Name, string? Source, Lazy<AnimationClip> Clip);
 }

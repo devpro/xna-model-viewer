@@ -64,10 +64,17 @@ Left, Right         | Pause and move by one frame, or play slowly while the key 
 S                   | Change the speed: normal, half, quarter, tenth, double
 Drag on the time    | Go to any moment. A mark on the bar is a pose of the file, and the viewer computes the rest
 Tab, Shift + Tab    | Next or previous animation
+K                   | Keep the animations of this model for the next ones, or forget them
 H                   | Show or hide the help
 Escape              | Quit
 
 The light, the speed and the open panels are kept for the next launch, in `%LOCALAPPDATA%\ModelViewer\settings.json` on Windows.
+
+### Animations of another file
+
+Many packs keep the character and its animations in separate files.
+Open the character, then the file of animations: the character stays on the screen and plays them.
+The two skeletons need the same names of bones, whatever the size of the character.
 
 ## Formats
 

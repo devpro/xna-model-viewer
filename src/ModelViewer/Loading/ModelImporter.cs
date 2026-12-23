@@ -87,9 +87,9 @@ public sealed class ModelImporter
             .Where(entry => _scene.Meshes[entry.Mesh].PrimitiveType.HasFlag(PrimitiveType.Triangle))
             .Select(entry => ReadPart(entry.Node, _scene.Meshes[entry.Mesh], materials))
             .ToList();
-        if (parts.Count == 0)
+        if (parts.Count == 0 && !_scene.HasAnimations)
         {
-            throw new ModelLoadException($"{_fileName} has no triangle: it may hold only animations, points or lines");
+            throw new ModelLoadException($"{_fileName} has no triangle: it may hold only points or lines");
         }
 
         var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select(ReadClip)], [.. _warnings.Distinct()]);
