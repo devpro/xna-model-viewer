@@ -27,11 +27,24 @@ public sealed class ModelRenderer : IDisposable
 {
     private const int MapCount = 7;
 
+    // is written in the shader too
+    private const int ShadowMapSize = 1024;
+
+    // leaves room around the model, because an animation goes out of its box
+    private const float ShadowMargin = 1.6f;
+    private const float GroundSize = 5;
+
+    private static readonly Vector3 s_keyLamp = Vector3.Normalize(new Vector3(-0.53f, 0.57f, 0.63f));
+
+    private static readonly VertexPosition[] s_ground =
+        [new(new Vector3(-1, 0, -1)), new(new Vector3(1, 0, -1)), new(new Vector3(-1, 0, 1)), new(new Vector3(1, 0, 1))];
+
     private readonly GraphicsDevice _device;
     private readonly Effect _effect;
     private readonly Texture2D _white;
     private readonly Texture2D _flat;
     private readonly SpriteBatch _spriteBatch;
+    private readonly RenderTarget2D _shadowMap;
     private readonly Queue<ModelPart> _missingParts;
     private readonly List<PartBuffers> _solidParts = [];
     private readonly List<PartBuffers> _blendedParts = [];
@@ -48,6 +61,7 @@ public sealed class ModelRenderer : IDisposable
         _missingParts = new Queue<ModelPart>(scene.Parts);
         _spriteBatch = new SpriteBatch(device);
         _effect = new Effect(device, ReadShader());
+        _shadowMap = new RenderTarget2D(device, ShadowMapSize, ShadowMapSize, false, SurfaceFormat.Single, DepthFormat.Depth24);
         _white = CreatePixel(device, Color.White);
         // points straight out of the surface
         _flat = CreatePixel(device, new Color(128, 128, 255));
@@ -89,15 +103,76 @@ public sealed class ModelRenderer : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Takes a picture of the model from the main lamp, which tells the two other draws where the shadows are.
+    /// Moves the parts with their bones too, so it comes first in every frame.
+    /// </summary>
+    public void DrawShadowMap(Matrix[] nodes, Matrix world, BoundingBox bounds, PartsPanel? parts)
+    {
+        var center = (bounds.Min + bounds.Max) / 2;
+        // keeps a size for a model that is a single point
+        var radius = MathF.Max(Vector3.Distance(bounds.Min, bounds.Max) / 2, 1e-4f) * ShadowMargin;
+        var shadowMatrix = Matrix.CreateLookAt(center + (s_keyLamp * radius * 2), center, Vector3.Up)
+                           * Matrix.CreateOrthographic(radius * 2, radius * 2, radius, radius * 3);
+        _effect.Parameters["KeyLamp"].SetValue(s_keyLamp);
+        _effect.Parameters["ShadowMatrix"].SetValue(shadowMatrix);
+        _effect.Parameters["ShadowTexel"].SetValue(radius * 2 / ShadowMapSize);
+
+        // frees the picture, because a texture cannot be read while it is drawn
+        for (var i = 0; i <= MapCount; i++)
+        {
+            _device.Textures[i] = null;
+        }
+
+        _device.SetRenderTarget(_shadowMap);
+        _device.Clear(Color.White);
+        _device.RasterizerState = _solid;
+        _device.DepthStencilState = DepthStencilState.Default;
+        _device.BlendState = BlendState.Opaque;
+        SetSamplers();
+        _effect.CurrentTechnique = _effect.Techniques["ShadowMap"];
+        foreach (var part in _solidParts.Concat(_blendedParts).Where(part => parts?.IsVisible(part.Part) ?? true))
+        {
+            part.Update(nodes);
+            // lets the light through glass
+            if (part.Part.Material.AlphaMode != AlphaMode.Blend)
+            {
+                _effect.Parameters["WorldViewProjection"].SetValue(GetWorld(part.Part, nodes, world) * shadowMatrix);
+                SetMaterial(part.Part.Material, hasTextures: true);
+                DrawTriangles(part);
+            }
+        }
+
+        _device.SetRenderTarget(null);
+    }
+
+    public void DrawGround(BoundingBox bounds, Color color, Matrix viewProjection)
+    {
+        var center = (bounds.Min + bounds.Max) / 2;
+        _effect.CurrentTechnique = _effect.Techniques["Ground"];
+        _effect.Parameters["GroundCenter"].SetValue(new Vector3(center.X, bounds.Min.Y, center.Z));
+        _effect.Parameters["GroundRadius"].SetValue(MathF.Max(Vector3.Distance(bounds.Min, bounds.Max) / 2, 1e-4f) * GroundSize);
+        _effect.Parameters["GroundColor"].SetValue(color.ToVector3());
+        _effect.Parameters["WorldViewProjection"].SetValue(viewProjection);
+        _effect.Parameters["ShadowMap"].SetValue(_shadowMap);
+        _device.RasterizerState = _solid;
+        _device.DepthStencilState = DepthStencilState.None;
+        _device.BlendState = BlendState.NonPremultiplied;
+        SetSamplers();
+        foreach (var pass in _effect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            _device.DrawUserPrimitives(PrimitiveType.TriangleStrip, s_ground, 0, 2);
+        }
+    }
+
     public void Draw(Matrix[] nodes, Matrix world, Matrix view, Matrix projection, RenderOptions options)
     {
         var eye = Matrix.Invert(view).Translation;
         _device.RasterizerState = options.IsWireframe ? _wireframe : _solid;
-        for (var i = 0; i < MapCount; i++)
-        {
-            _device.SamplerStates[i] = SamplerState.AnisotropicWrap;
-        }
-
+        SetSamplers();
+        _effect.CurrentTechnique = _effect.Techniques["Material"];
+        _effect.Parameters["ShadowMap"].SetValue(_shadowMap);
         _effect.Parameters["EyePosition"].SetValue(eye);
         _effect.Parameters["Channel"].SetValue((float)options.Channel);
         _effect.Parameters["Light"].SetValue(options.Light);
@@ -124,6 +199,7 @@ public sealed class ModelRenderer : IDisposable
     {
         _effect.Dispose();
         _spriteBatch.Dispose();
+        _shadowMap.Dispose();
         _white.Dispose();
         _flat.Dispose();
         _solid.Dispose();
@@ -154,11 +230,34 @@ public sealed class ModelRenderer : IDisposable
         return texture;
     }
 
+    private static Matrix GetWorld(ModelPart part, Matrix[] nodes, Matrix world)
+    {
+        return part.IsSkinned ? world : nodes[part.Node] * world;
+    }
+
+    private void SetSamplers()
+    {
+        for (var i = 0; i < MapCount; i++)
+        {
+            _device.SamplerStates[i] = SamplerState.AnisotropicWrap;
+        }
+    }
+
+    private void DrawTriangles(PartBuffers buffers)
+    {
+        _device.SetVertexBuffer(buffers.Vertices);
+        _device.Indices = buffers.Indices;
+        foreach (var pass in _effect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, buffers.Part.Indices.Length / 3);
+        }
+    }
+
     private void Draw(PartBuffers buffers, Matrix[] nodes, Matrix world, Matrix viewProjection, RenderOptions options)
     {
         var part = buffers.Part;
-        buffers.Update(nodes);
-        var partWorld = part.IsSkinned ? world : nodes[part.Node] * world;
+        var partWorld = GetWorld(part, nodes, world);
         _effect.Parameters["World"].SetValue(partWorld);
         _effect.Parameters["WorldViewProjection"].SetValue(partWorld * viewProjection);
         // keeps the normals at a right angle when a part is stretched on one axis. A flat part has no inverse.
@@ -166,13 +265,7 @@ public sealed class ModelRenderer : IDisposable
             partWorld.Determinant() == 0 ? partWorld : Matrix.Transpose(Matrix.Invert(partWorld)));
         _effect.Parameters["Highlight"].SetValue(ReferenceEquals(part, options.Parts?.PointedPart) ? 1f : 0f);
         SetMaterial(part.Material, options.HasTextures);
-        _device.SetVertexBuffer(buffers.Vertices);
-        _device.Indices = buffers.Indices;
-        foreach (var pass in _effect.CurrentTechnique.Passes)
-        {
-            pass.Apply();
-            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, part.Indices.Length / 3);
-        }
+        DrawTriangles(buffers);
     }
 
     private void SetMaterial(ModelMaterial material, bool hasTextures)

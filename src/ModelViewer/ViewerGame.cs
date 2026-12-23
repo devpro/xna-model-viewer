@@ -168,6 +168,9 @@ public sealed class ViewerGame : Game
         // draws nothing in a window that has no height
         if (GraphicsDevice.Viewport.Height > 0)
         {
+            // comes first, because the graphics card forgets the window when it draws somewhere else
+            _renderer?.DrawShadowMap(_nodes, _world, _bounds, _parts);
+            GraphicsDevice.Clear(Color.Black);
             _backdrop.Draw(Ambience);
             DrawModel();
             DrawHud();
@@ -653,6 +656,7 @@ public sealed class ViewerGame : Game
         GraphicsDevice.Viewport = GetModelView();
         if (_hasGrid)
         {
+            _renderer.DrawGround(_bounds, Ambience.Ground, view * projection);
             _lines.DrawGrid(_bounds, Ambience.Text, view, projection);
         }
 
@@ -809,6 +813,12 @@ public sealed class ViewerGame : Game
         var height = GraphicsDevice.PresentationParameters.BackBufferHeight;
         var pixels = new Color[width * height];
         GraphicsDevice.GetBackBufferData(pixels);
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            // makes the picture opaque as the window is, because the glass and the ground leave their own alpha behind
+            pixels[i].A = byte.MaxValue;
+        }
+
         using var texture = new Texture2D(GraphicsDevice, width, height);
         texture.SetData(pixels);
         using var stream = File.Create(path);

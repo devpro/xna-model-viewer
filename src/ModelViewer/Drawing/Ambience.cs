@@ -13,6 +13,11 @@ namespace ModelViewer.Drawing;
 public sealed record Ambience(string Name, Color Top, Color Bottom, Vector3 Light, Color Text)
 {
     /// <summary>
+    /// Gets the color of the ground around the model: a little above the background, so that a shadow has something to darken.
+    /// </summary>
+    public Color Ground => new(Bottom.ToVector3() * 1.35f);
+
+    /// <summary>
     /// Gets the choices. The first one is dark and warm, because a bright screen hurts the eyes of some people.
     /// </summary>
     public static IReadOnlyList<Ambience> All { get; } =

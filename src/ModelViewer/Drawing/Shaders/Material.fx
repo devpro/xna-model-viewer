@@ -15,6 +15,17 @@ float4x4 WorldViewProjection;
 float4x4 NormalMatrix;
 float3 EyePosition;
 
+// is the direction of the main lamp, the one that casts the shadows
+float3 KeyLamp;
+// places a point of the world on the shadow map
+float4x4 ShadowMatrix;
+// is the size of a pixel of the shadow map, in the world
+float ShadowTexel;
+// is the color of the lit ground, then its height, its center and its radius
+float3 GroundColor;
+float3 GroundCenter;
+float GroundRadius;
+
 float4 BaseColor;
 float3 Emissive;
 float Metallic;
@@ -43,6 +54,7 @@ Texture2D NormalMap;
 Texture2D OcclusionMap;
 Texture2D EmissiveMap;
 Texture2D OpacityMap;
+Texture2D ShadowMap;
 
 sampler2D BaseSampler = sampler_state { Texture = <BaseMap>; };
 sampler2D MetalSampler = sampler_state { Texture = <MetalMap>; };
@@ -51,6 +63,17 @@ sampler2D NormalSampler = sampler_state { Texture = <NormalMap>; };
 sampler2D OcclusionSampler = sampler_state { Texture = <OcclusionMap>; };
 sampler2D EmissiveSampler = sampler_state { Texture = <EmissiveMap>; };
 sampler2D OpacitySampler = sampler_state { Texture = <OpacityMap>; };
+sampler2D ShadowSampler = sampler_state
+{
+    Texture = <ShadowMap>;
+    // reads the distances as they are, because an average of two distances is a place where nothing is
+    // is written here and not in the game, because each technique gives its own number to this sampler
+    MinFilter = Point;
+    MagFilter = Point;
+    MipFilter = Point;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
 
 struct VertexInput
 {
@@ -188,6 +211,39 @@ float3 MapTone(float3 color)
     return peak < start ? color : lerp(bright, newPeak.xxx, white);
 }
 
+// Tells how much of the main lamp reaches a point, from 0 in the shadow to 1 in the light.
+// The shadow map is a picture taken from the lamp, which holds distances instead of colors.
+// A point that is farther than what the lamp saw in the same direction is behind something.
+#define SHADOW_MAP_SIZE 1024
+
+float GetLight(float3 position, float3 normal)
+{
+    // starts a little above the surface, because a surface would else cover itself where the map is not precise enough
+    float4 place = mul(float4(position + normal * ShadowTexel * 2, 1), ShadowMatrix);
+    float2 pixel = float2(place.x * 0.5 + 0.5, 0.5 - place.y * 0.5) * SHADOW_MAP_SIZE - 0.5;
+    float2 corner = floor(pixel);
+    float2 part = pixel - corner;
+
+    // averages 25 answers, which turns the squares of the map into a soft border
+    // gives less weight to the outer ones, so that the border slides smoothly from one pixel to the next
+    // stays in the range of the map, so that the far ground is not behind an empty place
+    float depth = min(place.z, 1) - 0.001;
+    float light = 0;
+    [unroll]
+    for (int y = -2; y <= 2; y++)
+    {
+        [unroll]
+        for (int x = -2; x <= 2; x++)
+        {
+            float2 weight = float2(x == -2 ? 1 - part.x : x == 2 ? part.x : 1, y == -2 ? 1 - part.y : y == 2 ? part.y : 1);
+            float nearest = tex2D(ShadowSampler, (corner + float2(x, y) + 0.5) / SHADOW_MAP_SIZE).r;
+            light += (depth > nearest ? 0 : 1) * weight.x * weight.y;
+        }
+    }
+
+    return light / 16;
+}
+
 float2 SelectUv(float4 uv, float isSecond)
 {
     return isSecond > 0.5 ? uv.zw : uv.xy;
@@ -208,6 +264,7 @@ float4 ShadePixel(PixelInput input) : COLOR0
 
     float3 eye = normalize(EyePosition - input.WorldPosition);
     float3 normal = FaceEye(normalize(input.Normal), input.WorldPosition, eye);
+    float keyLight = GetLight(input.WorldPosition, normal);
     normal = BendNormal(normal, input.WorldPosition, SelectUv(input.Uv, SecondUvA.w));
 
     // metal reflects with its color and scatters nothing, the rest reflects 4 % in white and scatters its color
@@ -216,7 +273,7 @@ float4 ShadePixel(PixelInput input) : COLOR0
 
     // 2. and 3. what light does it get, and how much reaches the eye?
     float normalEye = saturate(dot(normal, eye));
-    float3 light = AddLamp(float3(-0.53, 0.57, 0.63), float3(3.6, 3.4, 3.1), normal, eye, diffuse, mirror, roughness);
+    float3 light = AddLamp(KeyLamp, float3(3.6, 3.4, 3.1) * keyLight, normal, eye, diffuse, mirror, roughness);
     light += AddLamp(float3(0.72, 0.34, 0.60), float3(0.9, 1.0, 1.2), normal, eye, diffuse, mirror, roughness);
     light += AddLamp(float3(0.45, 0.45, -0.77), float3(1.3, 1.4, 1.6), normal, eye, diffuse, mirror, roughness);
     light += diffuse * GetEnvironment(normal, 1) * occlusion;
@@ -241,11 +298,79 @@ float4 ShadePixel(PixelInput input) : COLOR0
     return float4(color, alpha);
 }
 
+// Draws the picture of the lamp: each pixel holds the distance of what the lamp sees first.
+struct DepthPixel
+{
+    float4 Position : SV_POSITION;
+    float4 Uv : TEXCOORD0;
+    float Depth : TEXCOORD1;
+};
+
+DepthPixel PlaceForLamp(VertexInput input)
+{
+    DepthPixel output;
+    // takes the matrix of the camera, which holds the one of the lamp here
+    // ShadowMatrix cannot be used: the compiler cuts its last column, because the pixels do not need it
+    output.Position = mul(input.Position, WorldViewProjection);
+    output.Uv = float4(input.Uv, input.SecondUv);
+    output.Depth = output.Position.z;
+    return output;
+}
+
+float4 StoreDepth(DepthPixel input) : COLOR0
+{
+    // cuts the leaves out here too, or a plant would have the shadow of its cards
+    float alpha = tex2D(BaseSampler, SelectUv(input.Uv, SecondUvA.x)).a * BaseColor.a * tex2D(OpacitySampler, SelectUv(input.Uv, SecondUvB.z)).g;
+    clip(alpha - AlphaCutoff);
+    return float4(input.Depth, 0, 0, 1);
+}
+
+struct GroundPixel
+{
+    float4 Position : SV_POSITION;
+    float3 WorldPosition : TEXCOORD0;
+};
+
+GroundPixel PlaceGround(float4 position : POSITION0)
+{
+    GroundPixel output;
+    output.WorldPosition = GroundCenter + position.xyz * GroundRadius;
+    output.Position = mul(float4(output.WorldPosition, 1), WorldViewProjection);
+    return output;
+}
+
+// Lights the ground around the model, and fades out so that it has no visible border.
+float4 ShadeGround(GroundPixel input) : COLOR0
+{
+    float light = GetLight(input.WorldPosition, float3(0, 1, 0));
+    float fade = saturate(1 - length(input.WorldPosition - GroundCenter) / GroundRadius);
+    // keeps a little light in the shadow, which the other lamps give
+    return float4(GroundColor * lerp(0.25, 1, light), smoothstep(0, 1, fade));
+}
+
 technique Material
 {
     pass Main
     {
         VertexShader = compile vs_3_0 PlaceVertex();
         PixelShader = compile ps_3_0 ShadePixel();
+    }
+}
+
+technique ShadowMap
+{
+    pass Main
+    {
+        VertexShader = compile vs_3_0 PlaceForLamp();
+        PixelShader = compile ps_3_0 StoreDepth();
+    }
+}
+
+technique Ground
+{
+    pass Main
+    {
+        VertexShader = compile vs_3_0 PlaceGround();
+        PixelShader = compile ps_3_0 ShadeGround();
     }
 }
