@@ -111,6 +111,35 @@ public sealed class ModelImporterTest : IDisposable
     }
 
     [Fact]
+    public void Load_KnowsTheSpeedOfADirectXFileThatGivesNone()
+    {
+        var path = _folder.Write("walk.x", """
+            xof 0303txt 0032
+            Frame Root {
+              FrameTransformMatrix { 1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0;; }
+              Mesh { 3; 0.0;0.0;0.0;, 1.0;0.0;0.0;, 0.0;1.0;0.0;; 1; 3;0,1,2;; }
+            }
+            AnimationSet Walk {
+              Animation {
+                AnimationKey { 2; 2; 0;3;0.0,0.0,0.0;;, 4800;3;1.0,0.0,0.0;;; }
+                { Root }
+              }
+            }
+            """);
+
+        ModelImporter.Load(path).Clips.Should().ContainSingle().Which.Duration.Should().BeApproximately(1, 0.001f);
+    }
+
+    [Fact]
+    public void Load_IgnoresAMaterialThatNoPartUses()
+    {
+        _folder.Write("two.mtl", "newmtl used\nKd 1 0 0\nnewmtl spare\nmap_Kd missing.png\n");
+        var path = _folder.Write("two.obj", "mtllib two.mtl\nusemtl used\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+
+        ModelImporter.Load(path).Warnings.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Load_TakesTheImageNamedAfterTheModel_WhenTheOtherIsMissing()
     {
         _folder.Write("ogre.png");

@@ -34,6 +34,7 @@ Pack                                 | Author                                   
 -------------------------------------|----------------------------------------------------------------------------------|---------------------------------------------
 Adventurers to Space base (10 packs) | [Kay Lousberg](https://kaylousberg.com), KayKit                                  | CC0
 glTF samples                         | [Khronos Group](https://github.com/KhronosGroup/glTF-Sample-Assets) and others   | One for each model, in its `LICENSE.md`
+DirectX samples                      | [Microsoft](https://github.com/walbourn/directx-sdk-samples)                     | MIT
 Old formats                          | [Assimp](https://github.com/assimp/assimp/tree/master/test/models) test files    | See the notes next to the models
 
 Any other folder of models that is put in `library` becomes a pack too.

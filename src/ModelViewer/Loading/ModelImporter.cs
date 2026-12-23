@@ -27,6 +27,9 @@ public sealed class ModelImporter
     // is the rate that Assimp documents for a file that gives none
     private const double DefaultTicksPerSecond = 25;
 
+    // is the rate that DirectX uses for a file that gives none, which Assimp does not tell
+    private const double DirectXTicksPerSecond = 4800;
+
     // is the number of a material without light in Assimp
     private const int UnlitShading = 9;
 
@@ -38,6 +41,7 @@ public sealed class ModelImporter
     private readonly string _folder;
     private readonly string _fileName;
     private readonly bool _isGltf;
+    private readonly double _defaultRate;
     private readonly Assimp.Scene _scene;
     private readonly List<ModelNode> _nodes = [];
     private readonly Dictionary<string, int> _nodeIndices = [];
@@ -51,6 +55,7 @@ public sealed class ModelImporter
         _folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         _fileName = Path.GetFileName(path);
         _isGltf = Path.GetExtension(path).ToLowerInvariant() is ".gltf" or ".glb";
+        _defaultRate = Path.GetExtension(path).Equals(".x", StringComparison.OrdinalIgnoreCase) ? DirectXTicksPerSecond : DefaultTicksPerSecond;
     }
 
     public static ModelScene Load(string path)
@@ -82,7 +87,9 @@ public sealed class ModelImporter
     private ModelScene Convert()
     {
         AddNode(_scene.RootNode, -1);
-        var materials = _scene.Materials.Select(ReadMaterial).ToList();
+        // leaves out a material that no part uses, because its missing images would give a warning for nothing
+        var used = _scene.Meshes.Select(mesh => mesh.MaterialIndex).ToHashSet();
+        var materials = _scene.Materials.Select((material, i) => used.Contains(i) ? ReadMaterial(material) : new ModelMaterial(material.Name)).ToList();
         var parts = _meshes
             .Where(entry => _scene.Meshes[entry.Mesh].PrimitiveType.HasFlag(PrimitiveType.Triangle))
             .Select(entry => ReadPart(entry.Node, _scene.Meshes[entry.Mesh], materials))
@@ -383,7 +390,7 @@ public sealed class ModelImporter
             _warnings.Add("Morph targets are not played");
         }
 
-        var rate = animation.TicksPerSecond > 0 ? animation.TicksPerSecond : DefaultTicksPerSecond;
+        var rate = animation.TicksPerSecond > 0 ? animation.TicksPerSecond : _defaultRate;
         var channels = animation.NodeAnimationChannels
             .Where(channel => _nodeIndices.ContainsKey(channel.NodeName))
             .Select(channel => new AnimationChannel(

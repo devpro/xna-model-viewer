@@ -43,6 +43,14 @@ const packs = [
     root: 'Models',
   },
   {
+    name: 'DirectX samples',
+    url: 'https://github.com/walbourn/directx-sdk-samples',
+    commit: '1ad8f0f6a3e4d9be7e54ca52640ac12b6565ab0c',
+    // takes the folders with a model that Assimp reads, and leaves out the copies in the format of the samples
+    patterns: ['/LICENSE', ...['CloudBox', 'IslandScene', 'Lobby', 'SubD10', 'Tiger', 'Tiny', 'trees'].map(name => `/Media/${name}/`), '!*.sdkmesh'],
+    root: 'Media',
+  },
+  {
     name: 'Old formats',
     url: 'https://github.com/assimp/assimp',
     commit: 'b4af70c194cb7a8d35a3f32e8fe464c28e9a6809',
