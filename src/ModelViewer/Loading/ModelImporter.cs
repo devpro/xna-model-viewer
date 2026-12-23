@@ -99,7 +99,7 @@ public sealed class ModelImporter
             throw new ModelLoadException($"{_fileName} has no triangle: it may hold only points or lines");
         }
 
-        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select(ReadClip)], [.. _warnings.Distinct()]);
+        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts))], [.. _warnings.Distinct()]);
         // stops here on a damaged file, because the camera cannot frame such a size
         if (!float.IsFinite((scene.Bounds.Max - scene.Bounds.Min).Length()))
         {
@@ -130,11 +130,6 @@ public sealed class ModelImporter
 
     private ModelPart ReadPart(int node, Mesh mesh, List<ModelMaterial> materials)
     {
-        if (mesh.MeshAnimationAttachmentCount > 0)
-        {
-            _warnings.Add("Morph targets are not played");
-        }
-
         var colors = mesh.HasVertexColors(0) ? mesh.VertexColorChannels[0] : null;
         // ignores colors that are all black, which some exporters write for a mesh that nobody painted
         var hasColors = colors is not null && colors.Exists(color => color.X > 0 || color.Y > 0 || color.Z > 0);
@@ -154,7 +149,25 @@ public sealed class ModelImporter
 
         int[] indices = [.. mesh.Faces.Where(face => face.IndexCount == 3).SelectMany(face => face.Indices)];
         var (bones, weights) = ReadBones(mesh);
-        return new ModelPart(mesh.Name, node, vertices, indices, materials[mesh.MaterialIndex], bones, weights);
+        return new ModelPart(mesh.Name, node, vertices, indices, materials[mesh.MaterialIndex], bones, weights) { Morphs = ReadMorphs(mesh) };
+    }
+
+    private static List<ModelMorph> ReadMorphs(Mesh mesh)
+    {
+        // Assimp gives the place of each vertex in the other shape, and not how far it moves
+        return [.. mesh.MeshAnimationAttachments.Select((shape, index) => new ModelMorph(
+            string.IsNullOrWhiteSpace(shape.Name) ? $"Shape {index + 1}" : shape.Name,
+            shape.Weight,
+            Subtract(shape.Vertices, mesh.Vertices),
+            Subtract(shape.Normals, mesh.Normals)))];
+
+        Vector3[] Subtract(List<System.Numerics.Vector3> to, List<System.Numerics.Vector3> from)
+        {
+            // stays still for a list that is missing, as the normals often are
+            return to.Count == mesh.VertexCount && from.Count == mesh.VertexCount
+                ? [.. to.Zip(from, (a, b) => (Vector3)(a - b))]
+                : new Vector3[mesh.VertexCount];
+        }
     }
 
     // stores the colors as an image does, because eight bits are too few for linear values
@@ -383,13 +396,8 @@ public sealed class ModelImporter
         return null;
     }
 
-    private AnimationClip ReadClip(Animation animation, int index)
+    private AnimationClip ReadClip(Animation animation, int index, List<ModelPart> parts)
     {
-        if (animation.MeshMorphAnimationChannelCount > 0)
-        {
-            _warnings.Add("Morph targets are not played");
-        }
-
         var rate = animation.TicksPerSecond > 0 ? animation.TicksPerSecond : _defaultRate;
         var channels = animation.NodeAnimationChannels
             .Where(channel => _nodeIndices.ContainsKey(channel.NodeName))
@@ -400,8 +408,32 @@ public sealed class ModelImporter
                 [.. channel.ScalingKeys.Select(key => new Key<Vector3>(ToSeconds(key.Time), key.Value))]))
             .ToList();
         var name = string.IsNullOrWhiteSpace(animation.Name) ? $"Animation {index + 1}" : animation.Name;
-        return new AnimationClip(name, ToSeconds(animation.DurationInTicks), channels);
+        return new AnimationClip(name, ToSeconds(animation.DurationInTicks), channels, [.. animation.MeshMorphAnimationChannels.SelectMany(ReadMorphChannels)]);
+
+        IEnumerable<MorphChannel> ReadMorphChannels(MeshMorphAnimationChannel channel)
+        {
+            // glTF gives the name of the node, and FBX the one of the mesh with a number after a star
+            var target = channel.Name.Split('*')[0];
+            return Enumerable.Range(0, parts.Count)
+                .Where(i => parts[i].Morphs.Count > 0 && (parts[i].Name == target || _nodes[parts[i].Node].Name == target))
+                .Select(i => new MorphChannel(i, [.. channel.MeshMorphKeys.Select(key => new Key<float[]>(ToSeconds(key.Time), ReadWeights(key, parts[i].Morphs.Count)))]));
+        }
 
         float ToSeconds(double ticks) => (float)(ticks / rate);
+    }
+
+    private static float[] ReadWeights(MeshMorphKey key, int count)
+    {
+        var weights = new float[count];
+        for (var i = 0; i < Math.Min(key.Values.Count, key.Weights.Count); i++)
+        {
+            var shape = (int)key.Values[i];
+            if (shape >= 0 && shape < count)
+            {
+                weights[shape] = (float)key.Weights[i];
+            }
+        }
+
+        return weights;
     }
 }

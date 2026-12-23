@@ -15,12 +15,19 @@ public sealed record ModelBone(int Node, Matrix Offset);
 public record struct BoneWeights(int Bone0, int Bone1, int Bone2, int Bone3, Vector4 Weights);
 
 /// <summary>
+/// Another shape of a part, such as a smile: how far each vertex moves, and how much of it shows when nothing is played.
+/// </summary>
+public sealed record ModelMorph(string Name, float Weight, Vector3[] Moves, Vector3[] NormalMoves);
+
+/// <summary>
 /// The triangles of one mesh, with one material. A part without a bone follows its node.
 /// </summary>
 public sealed record ModelPart(
     string Name, int Node, ModelVertex[] Vertices, int[] Indices, ModelMaterial Material, ModelBone[] Bones, BoneWeights[] Weights)
 {
     public bool IsSkinned => Bones.Length > 0;
+
+    public IReadOnlyList<ModelMorph> Morphs { get; init; } = [];
 }
 
 /// <summary>
@@ -101,10 +108,52 @@ public sealed class ModelScene
     }
 
     /// <summary>
+    /// Gets for each part how much of each of its other shapes shows at a time of an animation.
+    /// </summary>
+    public float[][] AnimateMorphs(AnimationClip? clip, float time)
+    {
+        float[][] weights = [.. Parts.Select(part => part.Morphs.Select(morph => morph.Weight).ToArray())];
+        clip?.ApplyMorphs(time, weights);
+        return weights;
+    }
+
+    /// <summary>
+    /// Mixes the shapes of a part. It comes before the bones, because a smile follows the head.
+    /// </summary>
+    public static void Morph(ModelPart part, float[] weights, ModelVertex[] result)
+    {
+        part.Vertices.CopyTo(result, 0);
+        for (var m = 0; m < part.Morphs.Count; m++)
+        {
+            var (morph, weight) = (part.Morphs[m], weights[m]);
+            if (weight == 0)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < result.Length; i++)
+            {
+                result[i] = result[i] with
+                {
+                    Position = result[i].Position + (morph.Moves[i] * weight), Normal = result[i].Normal + (morph.NormalMoves[i] * weight)
+                };
+            }
+        }
+    }
+
+    /// <summary>
     /// Moves the vertices of a part with its bones.
     /// Runs on the processor, because the SkinnedEffect of MonoGame stops at 72 bones and many characters have more.
     /// </summary>
     public static void Skin(ModelPart part, Matrix[] nodes, ModelVertex[] result)
+    {
+        Skin(part, nodes, part.Vertices, result);
+    }
+
+    /// <summary>
+    /// Moves vertices that already have another shape.
+    /// </summary>
+    public static void Skin(ModelPart part, Matrix[] nodes, ModelVertex[] vertices, ModelVertex[] result)
     {
         var bones = new Matrix[part.Bones.Length];
         for (var i = 0; i < bones.Length; i++)
@@ -114,7 +163,7 @@ public sealed class ModelScene
 
         for (var i = 0; i < result.Length; i++)
         {
-            var source = part.Vertices[i];
+            var source = vertices[i];
             var weights = part.Weights[i];
             var total = weights.Weights.X + weights.Weights.Y + weights.Weights.Z + weights.Weights.W;
             if (total <= 0)
@@ -164,10 +213,17 @@ public sealed class ModelScene
         {
             var vertices = part.Vertices;
             var world = nodes[part.Node];
-            if (part.IsSkinned)
+            if (part.Morphs.Count > 0)
             {
                 vertices = new ModelVertex[part.Vertices.Length];
-                Skin(part, nodes, vertices);
+                Morph(part, [.. part.Morphs.Select(morph => morph.Weight)], vertices);
+            }
+
+            if (part.IsSkinned)
+            {
+                var skinned = new ModelVertex[part.Vertices.Length];
+                Skin(part, nodes, vertices, skinned);
+                vertices = skinned;
                 world = Matrix.Identity;
             }
 

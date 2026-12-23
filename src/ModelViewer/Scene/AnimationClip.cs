@@ -16,7 +16,7 @@ public sealed record AnimationChannel(int Node, Key<Vector3>[] Positions, Key<Qu
                * Matrix.CreateTranslation(Sample(Positions, time, Vector3.Zero, Vector3.Lerp));
     }
 
-    private static T Sample<T>(Key<T>[] keys, float time, T fallback, Func<T, T, float, T> interpolate)
+    internal static T Sample<T>(Key<T>[] keys, float time, T fallback, Func<T, T, float, T> interpolate)
     {
         if (keys.Length == 0)
         {
@@ -35,10 +35,26 @@ public sealed record AnimationChannel(int Node, Key<Vector3>[] Positions, Key<Qu
 }
 
 /// <summary>
+/// Changes the shape of one part. Each key tells how much of each of its other shapes shows.
+/// </summary>
+public sealed record MorphChannel(int Part, Key<float[]>[] Keys)
+{
+    public float[] Evaluate(float time)
+    {
+        return AnimationChannel.Sample(Keys, time, [], (from, to, amount) => [.. from.Zip(to, (a, b) => MathHelper.Lerp(a, b, amount))]);
+    }
+}
+
+/// <summary>
 /// One animation, with times in seconds.
 /// </summary>
-public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<AnimationChannel> Channels)
+public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<AnimationChannel> Channels, IReadOnlyList<MorphChannel> Morphs)
 {
+    public AnimationClip(string name, float duration, IReadOnlyList<AnimationChannel> channels)
+        : this(name, duration, channels, [])
+    {
+    }
+
     // merges the times that only differ by a rounding error
     private const float KeyPrecision = 0.001f;
 
@@ -51,6 +67,7 @@ public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<An
             .SelectMany(channel => channel.Positions.Select(key => key.Time)
                 .Concat(channel.Rotations.Select(key => key.Time))
                 .Concat(channel.Scales.Select(key => key.Time)))
+            .Concat(Morphs.SelectMany(channel => channel.Keys.Select(key => key.Time)))
             .Where(time => time >= 0 && time <= Duration)
             .DistinctBy(time => MathF.Round(time / KeyPrecision))
             .Order()
@@ -58,11 +75,26 @@ public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<An
 
     public void Apply(float time, Matrix[] pose)
     {
-        // keeps the end itself, because the last pose is not the first one in a fall or a jump
-        var loopTime = time <= Duration ? time : Duration > 0 ? time % Duration : 0;
+        var loopTime = GetLoopTime(time);
         foreach (var channel in Channels)
         {
             pose[channel.Node] = channel.Evaluate(loopTime);
         }
+    }
+
+    public void ApplyMorphs(float time, float[][] weights)
+    {
+        var loopTime = GetLoopTime(time);
+        foreach (var channel in Morphs)
+        {
+            var values = channel.Evaluate(loopTime);
+            values.AsSpan(0, Math.Min(values.Length, weights[channel.Part].Length)).CopyTo(weights[channel.Part]);
+        }
+    }
+
+    private float GetLoopTime(float time)
+    {
+        // keeps the end itself, because the last pose is not the first one in a fall or a jump
+        return time <= Duration ? time : Duration > 0 ? time % Duration : 0;
     }
 }

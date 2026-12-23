@@ -129,6 +129,11 @@ public sealed class PartsPanel
         }
 
         yield return $"Metal {Measure(material.Metallic, material.MetalMap)}, rough {Measure(material.Roughness, material.RoughMap)}";
+        if (part.Morphs.Count > 0)
+        {
+            yield return $"Shapes: {string.Join(", ", part.Morphs.Select(morph => morph.Name))}";
+        }
+
         if (material.AlphaMode is AlphaMode.Blend or AlphaMode.Cutout)
         {
             yield return material.AlphaMode == AlphaMode.Blend ? "See-through" : "Cut out";

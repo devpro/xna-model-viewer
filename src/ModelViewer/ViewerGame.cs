@@ -49,6 +49,7 @@ public sealed class ViewerGame : Game
     private string? _movesMessage;
     private List<Move> _clips = [];
     private Matrix[] _nodes = [];
+    private float[][] _shapes = [];
     private Matrix _world = Matrix.Identity;
     private BoundingBox _bounds;
     private KeyboardState _keyboard;
@@ -159,7 +160,7 @@ public sealed class ViewerGame : Game
             _player.Advance(elapsed);
         }
 
-        _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
+        Pose();
         _updates++;
         SaveSettings();
         base.Update(gameTime);
@@ -172,7 +173,7 @@ public sealed class ViewerGame : Game
         if (GraphicsDevice.Viewport.Height > 0)
         {
             // comes first, because the graphics card forgets the window when it draws somewhere else
-            _renderer?.DrawShadowMap(_nodes, _world, _bounds, _parts);
+            _renderer?.DrawShadowMap(_nodes, _shapes, _world, _bounds, _parts);
             GraphicsDevice.Clear(Color.Black);
             _backdrop.Draw(Ambience);
             DrawModel();
@@ -331,8 +332,14 @@ public sealed class ViewerGame : Game
         _messages.AddRange(_scene?.Warnings ?? []);
         _messages.AddRange(_renderer?.Warnings ?? []);
         ListClips();
-        _nodes = _scene?.Animate(_player.Clip, 0) ?? [];
+        Pose();
         PlaceModel();
+    }
+
+    private void Pose()
+    {
+        _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
+        _shapes = _scene?.AnimateMorphs(_player.Clip, _player.Time) ?? [];
     }
 
     /// <summary>

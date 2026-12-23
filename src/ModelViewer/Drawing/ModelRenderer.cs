@@ -99,7 +99,7 @@ public sealed class ModelRenderer : IDisposable
             return false;
         }
 
-        (part.Material.AlphaMode == AlphaMode.Blend ? _blendedParts : _solidParts).Add(new PartBuffers(_device, part));
+        (part.Material.AlphaMode == AlphaMode.Blend ? _blendedParts : _solidParts).Add(new PartBuffers(_device, part, Scene.Parts.Count - _missingParts.Count - 1));
         return true;
     }
 
@@ -107,7 +107,7 @@ public sealed class ModelRenderer : IDisposable
     /// Takes a picture of the model from the main lamp, which tells the two other draws where the shadows are.
     /// Moves the parts with their bones too, so it comes first in every frame.
     /// </summary>
-    public void DrawShadowMap(Matrix[] nodes, Matrix world, BoundingBox bounds, PartsPanel? parts)
+    public void DrawShadowMap(Matrix[] nodes, float[][] shapes, Matrix world, BoundingBox bounds, PartsPanel? parts)
     {
         var center = (bounds.Min + bounds.Max) / 2;
         // keeps a size for a model that is a single point
@@ -133,7 +133,7 @@ public sealed class ModelRenderer : IDisposable
         _effect.CurrentTechnique = _effect.Techniques["ShadowMap"];
         foreach (var part in _solidParts.Concat(_blendedParts).Where(part => parts?.IsVisible(part.Part) ?? true))
         {
-            part.Update(nodes);
+            part.Update(nodes, shapes[part.Index]);
             // lets the light through glass
             if (part.Part.Material.AlphaMode != AlphaMode.Blend)
             {
@@ -304,23 +304,31 @@ public sealed class ModelRenderer : IDisposable
 
     private sealed class PartBuffers : IDisposable
     {
+        private readonly ModelVertex[] _shaped;
         private readonly ModelVertex[] _skinned;
         private readonly Vector3 _center;
 
-        public PartBuffers(GraphicsDevice device, ModelPart part)
+        public PartBuffers(GraphicsDevice device, ModelPart part, int index)
         {
             Part = part;
+            Index = index;
             _center = part.Vertices.Aggregate(Vector3.Zero, (sum, vertex) => sum + vertex.Position) / Math.Max(1, part.Vertices.Length);
-            Vertices = part.IsSkinned
+            Vertices = part.IsSkinned || part.Morphs.Count > 0
                 ? new DynamicVertexBuffer(device, typeof(ModelVertex), part.Vertices.Length, BufferUsage.WriteOnly)
                 : new VertexBuffer(device, typeof(ModelVertex), part.Vertices.Length, BufferUsage.WriteOnly);
             Vertices.SetData(part.Vertices);
             Indices = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, part.Indices.Length, BufferUsage.WriteOnly);
             Indices.SetData(part.Indices);
+            _shaped = part.Morphs.Count > 0 ? new ModelVertex[part.Vertices.Length] : part.Vertices;
             _skinned = part.IsSkinned ? new ModelVertex[part.Vertices.Length] : [];
         }
 
         public ModelPart Part { get; }
+
+        /// <summary>
+        /// Gets the place of the part in the model.
+        /// </summary>
+        public int Index { get; }
 
         public VertexBuffer Vertices { get; }
 
@@ -335,12 +343,22 @@ public sealed class ModelRenderer : IDisposable
             return Vector3.Transform(_center, node * world);
         }
 
-        public void Update(Matrix[] nodes)
+        public void Update(Matrix[] nodes, float[] shapes)
         {
             if (Vertices is DynamicVertexBuffer dynamicVertices)
             {
-                ModelScene.Skin(Part, nodes, _skinned);
-                dynamicVertices.SetData(_skinned, 0, _skinned.Length, SetDataOptions.Discard);
+                if (Part.Morphs.Count > 0)
+                {
+                    ModelScene.Morph(Part, shapes, _shaped);
+                }
+
+                if (Part.IsSkinned)
+                {
+                    ModelScene.Skin(Part, nodes, _shaped, _skinned);
+                }
+
+                var vertices = Part.IsSkinned ? _skinned : _shaped;
+                dynamicVertices.SetData(vertices, 0, vertices.Length, SetDataOptions.Discard);
             }
         }
 

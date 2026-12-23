@@ -67,7 +67,7 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 ## Roadmap
 
 1. Reflect a real photo instead of the formulas of the shader.
-2. Play morph targets, for faces.
+2. Change the other shapes of a face by hand, for a model that has them without an animation.
 
 ## Inspirations
 
