@@ -32,6 +32,7 @@ public sealed class ViewerGame : Game
     private readonly ViewerOptions _options;
     private readonly GraphicsDeviceManager _graphics;
     private readonly OrbitCamera _camera = new();
+    private readonly AnimationPlayer _player = new();
     private readonly List<string> _messages = [];
 
     private Hud _hud = null!;
@@ -50,11 +51,9 @@ public sealed class ViewerGame : Game
     private KeyboardState _previousKeyboard;
     private MouseState _previousMouse;
     private int _clip;
-    private float _time;
     private int _quarterTurns;
     private MaterialChannel _channel;
     private int _updates;
-    private bool _isPaused;
     private bool _isWireframe;
     private bool _hasTextures = true;
     private bool _hasBones;
@@ -63,10 +62,13 @@ public sealed class ViewerGame : Game
     private bool _hasLibrary = true;
     private bool _hasParts;
     private bool _isDragging;
+    private bool _isSeeking;
+    private bool _isOverTime;
     private bool _isTyping;
     private int _ambience;
     private float _loadDelay;
     private float _repeatDelay;
+    private float _frameRepeatDelay;
 
     public ViewerGame(ViewerOptions options)
     {
@@ -101,7 +103,10 @@ public sealed class ViewerGame : Game
 
     private Ambience Ambience => Ambience.All[_ambience];
 
-    private AnimationClip? Clip => _scene is { Clips.Count: > 0 } scene ? scene.Clips[_clip] : null;
+    private int TimeBarHeight => _player.Clip is { Duration: > 0 } ? TimeBar.Height : 0;
+
+    private Rectangle TimeBarArea =>
+        new(PanelWidth, PanelHeight - TimeBarHeight, Math.Max(1, ScreenWidth - PanelWidth - PartsWidth), TimeBarHeight);
 
     protected override void LoadContent()
     {
@@ -133,17 +138,18 @@ public sealed class ViewerGame : Game
         _previousKeyboard = _keyboard;
         _keyboard = _options.IsScripted ? ReadScript() : Keyboard.GetState();
         var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        // comes before the input, so that the first click of a script finds the model
+        ContinueLoading(elapsed);
         ReadKeys(elapsed);
         ReadMouse();
 
         LoadSelection(elapsed);
-        ContinueLoading(elapsed);
-        if (!_isPaused)
+        if (!_isSeeking)
         {
-            _time += elapsed;
+            _player.Advance(elapsed);
         }
 
-        _nodes = _scene?.Animate(Clip, _time) ?? [];
+        _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
         _updates++;
         base.Update(gameTime);
     }
@@ -209,7 +215,7 @@ public sealed class ViewerGame : Game
     {
         var window = GraphicsDevice.Viewport;
         var left = Math.Min(PanelWidth * _hud.Scale, window.Width - 1);
-        return new Viewport(left, 0, Math.Max(1, window.Width - left - (PartsWidth * _hud.Scale)), window.Height);
+        return new Viewport(left, 0, Math.Max(1, window.Width - left - (PartsWidth * _hud.Scale)), Math.Max(1, window.Height - (TimeBarHeight * _hud.Scale)));
     }
 
     private void LoadCurrent()
@@ -274,11 +280,12 @@ public sealed class ViewerGame : Game
         _renderer = renderer;
         _scene = renderer?.Scene;
         _parts = _scene is null ? null : new PartsPanel(_scene);
-        (_clip, _time, _quarterTurns) = (0, 0, 0);
+        (_clip, _quarterTurns, _isSeeking) = (0, 0, false);
+        _player.Play(_scene?.Clips.FirstOrDefault());
         _messages.Clear();
         _messages.AddRange(_scene?.Warnings ?? []);
         _messages.AddRange(_renderer?.Warnings ?? []);
-        _nodes = _scene?.Animate(Clip, 0) ?? [];
+        _nodes = _scene?.Animate(_player.Clip, 0) ?? [];
         PlaceModel();
     }
 
@@ -335,7 +342,7 @@ public sealed class ViewerGame : Game
             Leave();
         }
 
-        var step = ReadStep(elapsed);
+        var step = ReadStep(Keys.Up, Keys.Down, elapsed, ref _repeatDelay);
         if (step != 0)
         {
             _library.Move(step);
@@ -368,8 +375,20 @@ public sealed class ViewerGame : Game
 
         if (IsPressed(Keys.Tab) && _scene is { Clips.Count: > 0 })
         {
-            _clip = (_clip + 1) % _scene.Clips.Count;
-            _time = 0;
+            var isBackward = _keyboard.IsKeyDown(Keys.LeftShift) || _keyboard.IsKeyDown(Keys.RightShift);
+            _clip = (_clip + (isBackward ? _scene.Clips.Count - 1 : 1)) % _scene.Clips.Count;
+            _player.Play(_scene.Clips[_clip]);
+        }
+
+        var frames = ReadStep(Keys.Left, Keys.Right, elapsed, ref _frameRepeatDelay);
+        if (frames != 0 && _player.Clip is not null)
+        {
+            _player.Step(frames);
+        }
+
+        if (IsPressed(Keys.S) && _player.Clip is not null)
+        {
+            _player.ChangeSpeed();
         }
 
         if (IsPressed(Keys.U))
@@ -388,7 +407,7 @@ public sealed class ViewerGame : Game
             _channel = (MaterialChannel)(((int)_channel + 1) % Enum.GetValues<MaterialChannel>().Length);
         }
 
-        _isPaused ^= IsPressed(Keys.Space);
+        _player.IsPaused ^= IsPressed(Keys.Space);
         _isWireframe ^= IsPressed(Keys.W);
         _hasTextures ^= IsPressed(Keys.T);
         _hasBones ^= IsPressed(Keys.B);
@@ -433,26 +452,24 @@ public sealed class ViewerGame : Game
     }
 
     /// <summary>
-    /// Gets the move in the list: one for a press, then more at a regular pace while the key stays down.
+    /// Gets the move that two opposite keys ask for: one for a press, then more at a regular pace while the key stays down.
     /// </summary>
-    private int ReadStep(float elapsed)
+    private int ReadStep(Keys backward, Keys forward, float elapsed, ref float delay)
     {
-        var step = 0;
-        step += _keyboard.IsKeyDown(Keys.Down) || _keyboard.IsKeyDown(Keys.Right) ? 1 : 0;
-        step -= _keyboard.IsKeyDown(Keys.Up) || _keyboard.IsKeyDown(Keys.Left) ? 1 : 0;
-        if (IsPressed(Keys.Down) || IsPressed(Keys.Right) || IsPressed(Keys.Up) || IsPressed(Keys.Left))
+        var step = (_keyboard.IsKeyDown(forward) ? 1 : 0) - (_keyboard.IsKeyDown(backward) ? 1 : 0);
+        if (IsPressed(forward) || IsPressed(backward))
         {
-            _repeatDelay = RepeatDelay;
+            delay = RepeatDelay;
             return step;
         }
 
-        _repeatDelay -= elapsed;
-        if (step == 0 || _repeatDelay > 0)
+        delay -= elapsed;
+        if (step == 0 || delay > 0)
         {
             return 0;
         }
 
-        _repeatDelay = RepeatInterval;
+        delay = RepeatInterval;
         return step;
     }
 
@@ -471,13 +488,17 @@ public sealed class ViewerGame : Game
             var partsPoint = new Point(point.X - (ScreenWidth - PartsWidth), point.Y);
             var isOverLibrary = point.X < PanelWidth;
             var isOverParts = PartsWidth > 0 && partsPoint.X >= 0 && !isOverLibrary;
+            _isOverTime = TimeBarArea.Contains(point);
             var isLeft = mouse.LeftButton == ButtonState.Pressed;
             var isRight = mouse.RightButton == ButtonState.Pressed;
             var wasDown = _previousMouse.LeftButton == ButtonState.Pressed || _previousMouse.RightButton == ButtonState.Pressed;
             if ((isLeft || isRight) && !wasDown)
             {
-                // keeps the view still for a click that starts on a list
-                _isDragging = !isOverLibrary && !isOverParts;
+                var isOverButton = _isOverTime && TimeBar.IsOverButton(point.X - TimeBarArea.X);
+                _isSeeking = isLeft && _isOverTime && !isOverButton;
+                _player.IsPaused ^= isLeft && isOverButton;
+                // keeps the view still for a click that starts on a list or on the time
+                _isDragging = !isOverLibrary && !isOverParts && !_isOverTime;
                 _isTyping = isOverLibrary && LibraryPanel.IsOverSearch(point);
                 if (isOverLibrary)
                 {
@@ -494,6 +515,12 @@ public sealed class ViewerGame : Game
                         _parts.Toggle(part);
                     }
                 }
+            }
+
+            _isSeeking &= isLeft;
+            if (_isSeeking)
+            {
+                _player.Seek(TimeBar.FindPosition(point.X - TimeBarArea.X, TimeBarArea.Width, _player));
             }
 
             // needs the button down twice, so that the click that activates the window does not turn the view
@@ -670,7 +697,9 @@ public sealed class ViewerGame : Game
 
             if (_scene.Clips.Count > 0)
             {
-                yield return new KeyHint("Space", "Pause", _isPaused);
+                yield return new KeyHint("Space", _player.IsPaused ? "Play" : "Pause");
+                yield return new KeyHint("Left/Right", "Frame", _keyboard.IsKeyDown(Keys.Left) || _keyboard.IsKeyDown(Keys.Right));
+                yield return new KeyHint("S", "Speed", _player.Speed != 1);
             }
 
             if (_scene.Clips.Count > 1)
@@ -699,6 +728,7 @@ public sealed class ViewerGame : Game
             _parts!.Draw(_hud, ScreenWidth - PartsWidth, PanelHeight);
         }
 
+        TimeBar.Draw(_hud, _player, TimeBarArea.X, TimeBarArea.Y, TimeBarArea.Width, _isOverTime || _isSeeking);
         var left = PanelWidth + Margin;
         var y = Margin;
         if (_scene is { } scene)
@@ -707,9 +737,9 @@ public sealed class ViewerGame : Game
             Write(scene.Name, Color.White);
             Write($"{scene.VertexCount} vertices, {scene.TriangleCount} triangles, {scene.Parts.Count} parts, {scene.BoneCount} bones", Color.LightGray);
             Write($"Size {size.X:G4} x {size.Y:G4} x {size.Z:G4}, ground square {LineRenderer.GetGridStep(_bounds):G4}", Color.LightGray);
-            if (Clip is { } clip)
+            if (_player.Clip is { } clip)
             {
-                Write($"{clip.Name} ({_clip + 1}/{scene.Clips.Count}), {clip.Duration:F1} s{(_isPaused ? ", paused" : "")}", Color.LightGreen);
+                Write($"{clip.Name} ({_clip + 1}/{scene.Clips.Count}), {clip.KeyTimes.Count} poses in the file", Color.LightGreen);
             }
         }
 

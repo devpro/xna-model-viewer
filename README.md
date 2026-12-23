@@ -44,7 +44,7 @@ The window shows the keys that act on the current model.
 
 Input               | Action
 --------------------|----------------------------------------
-Up, Down            | Previous or next model, also with Left and Right
+Up, Down            | Previous or next model
 Page Up, Page Down  | Previous or next pack
 L                   | Show or hide the list
 Click on the list   | Open a pack or a model
@@ -59,7 +59,11 @@ A                   | Show all the parts again
 F                   | Find a model by a part of its name, or of the name of its pack
 N                   | Change the light: evening (dark and warm), night (darker), studio (bright)
 M                   | Show the next ingredient of the material: color, normals, metal, roughness, occlusion, emission
-Space, Tab          | Pause, next animation
+Space               | Play or pause the animation, also with the button beside the time
+Left, Right         | Pause and move by one frame, or play slowly while the key stays down
+S                   | Change the speed: normal, half, quarter, tenth, double
+Drag on the time    | Go to any moment. A mark on the bar is a pose of the file, and the viewer computes the rest
+Tab, Shift + Tab    | Next or previous animation
 H                   | Show or hide the help
 Escape              | Quit
 

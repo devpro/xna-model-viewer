@@ -39,9 +39,27 @@ public sealed record AnimationChannel(int Node, Key<Vector3>[] Positions, Key<Qu
 /// </summary>
 public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<AnimationChannel> Channels)
 {
+    // merges the times that only differ by a rounding error
+    private const float KeyPrecision = 0.001f;
+
+    /// <summary>
+    /// Gets the times at which the file gives a pose. The viewer computes everything in between.
+    /// </summary>
+    public IReadOnlyList<float> KeyTimes { get; } =
+    [
+        .. Channels
+            .SelectMany(channel => channel.Positions.Select(key => key.Time)
+                .Concat(channel.Rotations.Select(key => key.Time))
+                .Concat(channel.Scales.Select(key => key.Time)))
+            .Where(time => time >= 0 && time <= Duration)
+            .DistinctBy(time => MathF.Round(time / KeyPrecision))
+            .Order()
+    ];
+
     public void Apply(float time, Matrix[] pose)
     {
-        var loopTime = Duration > 0 ? time % Duration : 0;
+        // keeps the end itself, because the last pose is not the first one in a fall or a jump
+        var loopTime = time <= Duration ? time : Duration > 0 ? time % Duration : 0;
         foreach (var channel in Channels)
         {
             pose[channel.Node] = channel.Evaluate(loopTime);

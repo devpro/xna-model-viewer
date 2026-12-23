@@ -74,10 +74,11 @@ public sealed class ModelImporterTest : IDisposable
         clip.Duration.Should().BeApproximately(29 / 24f, 0.001f);
         var start = scene.Animate(clip, 0);
         var middle = scene.Animate(clip, clip.Duration / 2);
-        var looped = scene.Animate(clip, clip.Duration);
+        var early = scene.Animate(clip, 0.1f);
+        var looped = scene.Animate(clip, clip.Duration + 0.1f);
         var pelvis = FindNode(scene, "Pelvis");
         Enumerable.Range(0, start.Length).Max(i => Vector3.Distance(start[i].Translation, middle[i].Translation)).Should().BeGreaterThan(1);
-        Vector3.Distance(start[pelvis].Translation, looped[pelvis].Translation).Should().BeLessThan(0.001f);
+        Vector3.Distance(early[pelvis].Translation, looped[pelvis].Translation).Should().BeLessThan(0.001f);
     }
 
     [Fact]
