@@ -27,6 +27,8 @@ float AlphaCutoff;
 float Unlit;
 // is the strength and the color of the light of the room, so that the eyes choose how bright it is
 float3 Light;
+// is 1 for the part that the mouse points at in the list
+float Highlight;
 // selects one ingredient to show, or 0 for the whole
 float Channel;
 
@@ -234,6 +236,8 @@ float4 ShadePixel(PixelInput input) : COLOR0
     color = Channel > 4.5 ? occlusion.xxx : color;
     color = Channel > 5.5 ? ToScreen(emissive) : color;
     color *= Channel > 0.5 ? dim : 1;
+    // mixes amber in, and follows the light, so that the mark never dazzles
+    color = lerp(color, float3(1, 0.6, 0.15) * dim, Highlight * 0.5);
     return float4(color, alpha);
 }
 

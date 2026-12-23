@@ -80,7 +80,18 @@ public sealed class Hud : IDisposable
     /// </summary>
     public static IEnumerable<string> Wrap(string text, int width, int scale)
     {
-        return text.ReplaceLineEndings(" ").Chunk(CountCharacters(width, scale)).Select(line => new string(line));
+        var length = Math.Max(1, CountCharacters(width, scale));
+        var rest = text.ReplaceLineEndings(" ").Trim();
+        while (rest.Length > length)
+        {
+            // cuts a word only when it is longer than a line, as a path often is
+            var space = rest.LastIndexOf(' ', length);
+            var end = space > 0 ? space : length;
+            yield return rest[..end].TrimEnd();
+            rest = rest[end..].TrimStart();
+        }
+
+        yield return rest;
     }
 
     public void Begin()

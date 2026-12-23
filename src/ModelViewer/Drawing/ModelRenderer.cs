@@ -18,7 +18,7 @@ public enum MaterialChannel
     Emission
 }
 
-public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialChannel Channel, Vector3 Light);
+public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialChannel Channel, Vector3 Light, PartsPanel? Parts = null);
 
 /// <summary>
 /// Holds one model on the graphics card and draws it with the shader Material.fx.
@@ -104,18 +104,20 @@ public sealed class ModelRenderer : IDisposable
 
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
-        foreach (var part in _solidParts)
+        foreach (var part in _solidParts.Where(IsVisible))
         {
-            Draw(part, nodes, world, view * projection, options.HasTextures);
+            Draw(part, nodes, world, view * projection, options);
         }
 
         // draws glass after the rest and from the back to the front, because each layer covers what is already there
         _device.DepthStencilState = DepthStencilState.DepthRead;
         _device.BlendState = BlendState.NonPremultiplied;
-        foreach (var part in _blendedParts.OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
+        foreach (var part in _blendedParts.Where(IsVisible).OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
         {
-            Draw(part, nodes, world, view * projection, options.HasTextures);
+            Draw(part, nodes, world, view * projection, options);
         }
+
+        bool IsVisible(PartBuffers buffers) => options.Parts?.IsVisible(buffers.Part) ?? true;
     }
 
     public void Dispose()
@@ -152,7 +154,7 @@ public sealed class ModelRenderer : IDisposable
         return texture;
     }
 
-    private void Draw(PartBuffers buffers, Matrix[] nodes, Matrix world, Matrix viewProjection, bool hasTextures)
+    private void Draw(PartBuffers buffers, Matrix[] nodes, Matrix world, Matrix viewProjection, RenderOptions options)
     {
         var part = buffers.Part;
         buffers.Update(nodes);
@@ -162,7 +164,8 @@ public sealed class ModelRenderer : IDisposable
         // keeps the normals at a right angle when a part is stretched on one axis. A flat part has no inverse.
         _effect.Parameters["NormalMatrix"].SetValue(
             partWorld.Determinant() == 0 ? partWorld : Matrix.Transpose(Matrix.Invert(partWorld)));
-        SetMaterial(part.Material, hasTextures);
+        _effect.Parameters["Highlight"].SetValue(ReferenceEquals(part, options.Parts?.PointedPart) ? 1f : 0f);
+        SetMaterial(part.Material, options.HasTextures);
         _device.SetVertexBuffer(buffers.Vertices);
         _device.Indices = buffers.Indices;
         foreach (var pass in _effect.CurrentTechnique.Passes)

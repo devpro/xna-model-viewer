@@ -54,6 +54,8 @@ Wheel               | Zoom
 R                   | Reset the view
 U                   | Change the up axis, for a model that lies down
 W, T, G, B          | Wireframe, textures, ground, bones
+P                   | Show or hide the parts: point at one to see what it is made of, click to hide it, right click to see it alone
+A                   | Show all the parts again
 F                   | Find a model by a part of its name, or of the name of its pack
 N                   | Change the light: evening (dark and warm), night (darker), studio (bright)
 M                   | Show the next ingredient of the material: color, normals, metal, roughness, occlusion, emission

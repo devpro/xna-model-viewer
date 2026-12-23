@@ -49,6 +49,7 @@ Option                | Effect
 `--screenshot <file>` | Ignores the keyboard and the mouse, saves a PNG file, then exits
 `--frames 60`         | Sets the number of updates before the screenshot
 `--press B,W`         | Presses keys one after the other, before the screenshot
+`--click 90x60,r9x9`  | Clicks after the keys, at places in pixels, with `r` for the right button
 
 ## Material shader
 
@@ -66,11 +67,10 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 ## Roadmap
 
 1. Read DDS images, which most games of the XNA years use.
-2. List the parts and the materials, and hide a part with a click.
-3. Add a time bar and a speed for the animations.
-4. Reflect a real photo instead of the formulas of the shader, and add shadows.
-5. Play morph targets, for faces.
-6. Load animations from other files, as many packs keep them apart from the character.
+2. Add a time bar and a speed for the animations.
+3. Reflect a real photo instead of the formulas of the shader, and add shadows.
+4. Play morph targets, for faces.
+5. Load animations from other files, as many packs keep them apart from the character.
 
 ## Inspirations
 
