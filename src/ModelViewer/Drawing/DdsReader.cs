@@ -25,7 +25,8 @@ public static class DdsReader
         Bc3,
         Bc4,
         Bc5,
-        Bc5Swapped
+        Bc5Swapped,
+        Bc7
     }
 
     public static bool IsDds(ReadOnlySpan<byte> file)
@@ -102,7 +103,7 @@ public static class DdsReader
                 80 => (Format.Bc4, default, longHeaderSize),
                 83 => (Format.Bc5, default, longHeaderSize),
                 95 or 96 => throw new NotSupportedException("the DDS format BC6H is not read"),
-                98 or 99 => throw new NotSupportedException("the DDS format BC7 is not read"),
+                98 or 99 => (Format.Bc7, default, longHeaderSize),
                 _ => throw new NotSupportedException($"the DDS format {number} is not read")
             };
         }
@@ -197,6 +198,9 @@ public static class DdsReader
             case Format.Bc3:
                 ReadColors(data[8..], block, hasClearColor: false);
                 ReadChannel(data, block, 3);
+                break;
+            case Format.Bc7:
+                Bc7Reader.ReadBlock(data, block);
                 break;
             case Format.Bc4:
                 ReadChannel(data, block, 0);

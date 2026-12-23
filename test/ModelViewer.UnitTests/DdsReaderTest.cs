@@ -50,6 +50,27 @@ public class DdsReaderTest
         pixels[..2].Should().Equal(red, green);
     }
 
+    [Theory]
+    // are random blocks, one for each mode, with three of their pixels as a graphics card shows them
+    [InlineData("4B6304F69562E168FF4199EA1FB201B0", "6AD862FF", "2E30D4FF", "3382B2FF")]
+    [InlineData("62B1380D3CA8FF7782662A0429E93214", "B4D2A9FF", "B4D2A9FF", "C5F1DDFF")]
+    [InlineData("8CAF54E41F825B31689C5F65B284C5A6", "BD2118FF", "526BFFFF", "4255E4FF")]
+    [InlineData("58E625B467227CA2648D732F37DD3F16", "AE4CA6FF", "688898FF", "F212B2FF")]
+    [InlineData("10855F705E1D90DF5506A4A0499AC4FD", "29BD399C", "A93E659C", "29BD3904")]
+    [InlineData("A084B143C47DAC6832B17F920E2CFA8B", "084FB91C", "47768629", "47768629")]
+    [InlineData("4048552D2555483555455F607EDC59CA", "34CD444D", "20D44848", "8FAF3164")]
+    [InlineData("80768FB32BFC5191D8F73DAC9EFDD129", "CC784CE7", "EF45F7B6", "EB5128EB")]
+    // has no mode, which is clear
+    [InlineData("001842004497D84A3B7CED7E1E4BE956", "00000000", "00000000", "00000000")]
+    public void Read_KnowsTheModesOfBc7(string block, string first, string seventh, string last)
+    {
+        byte[] file = Create("DX10", 4, 4, [98, .. new byte[19], .. Convert.FromHexString(block)]);
+
+        var pixels = DdsReader.Read(file).Pixels;
+
+        new[] { 0, 6, 15 }.Select(pixel => Convert.ToHexString(pixels, pixel * 4, 4)).Should().Equal(first, seventh, last);
+    }
+
     [Fact]
     public void Read_FollowsTheMasks()
     {
@@ -71,8 +92,8 @@ public class DdsReaderTest
         cut.Should().Throw<InvalidDataException>();
         var huge = () => DdsReader.Read(Create("DXT1", 4_000_000_000, 4, s_block));
         huge.Should().Throw<InvalidDataException>();
-        var unknown = () => DdsReader.Read(Create("DX10", 4, 4, [98, .. new byte[100]]));
-        unknown.Should().Throw<NotSupportedException>().WithMessage("*BC7*");
+        var unknown = () => DdsReader.Read(Create("DX10", 4, 4, [95, .. new byte[100]]));
+        unknown.Should().Throw<NotSupportedException>().WithMessage("*BC6H*");
         var empty = () => DdsReader.Read("DDS "u8);
         empty.Should().Throw<InvalidDataException>();
     }

@@ -67,7 +67,7 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 ## Roadmap
 
 1. Draw the other extra layers of glTF, first the iridescence of a soap bubble.
-2. Read DDS images in BC7, which recent games use.
+2. Read WebP images, which some glTF files hold.
 
 ## Inspirations
 
