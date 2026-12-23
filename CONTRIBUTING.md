@@ -50,14 +50,27 @@ Option                | Effect
 `--frames 60`         | Sets the number of updates before the screenshot
 `--press B,W`         | Presses keys one after the other, before the screenshot
 
+## Material shader
+
+`src/ModelViewer/Drawing/Shaders/Material.fx` gives the color of each pixel, and its comments explain each step.
+The key M of the viewer shows what each map holds.
+
+The compiled file is in git, so that a build needs no shader compiler.
+After a change, this command compiles it again, on Windows:
+
+```bash
+dotnet tool restore
+dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing/Shaders/Material.mgfxo /Profile:OpenGL
+```
+
 ## Roadmap
 
-1. Read DDS images, which most games of the XNA years use.
-2. Draw cut-out transparency, for hair, leaves and fences.
-3. Load in the background, so that a large file does not freeze the window.
+1. Load in the background, so that a large file does not freeze the window.
+2. Search in the library.
+3. Read DDS images, which most games of the XNA years use.
 4. List the parts and the materials, and hide a part with a click.
 5. Add a time bar and a speed for the animations.
-6. Draw normal maps and PBR materials, with a custom shader.
+6. Reflect a real photo instead of the formulas of the shader, and add shadows.
 7. Play morph targets, for faces.
 8. Load animations from other files, as many packs keep them apart from the character.
 

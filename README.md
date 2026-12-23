@@ -4,7 +4,7 @@
 
 ![An animated character in the viewer](screenshot.png)
 
-Opens a 3D model and shows it, with its textures, skeleton and animations.
+Opens a 3D model and shows it, with its materials, skeleton and animations.
 It started in 2008 with the XNA Framework, and now runs on [MonoGame](https://monogame.net/).
 
 ## Run
@@ -54,6 +54,7 @@ Wheel               | Zoom
 R                   | Reset the view
 U                   | Change the up axis, for a model that lies down
 W, T, G, B          | Wireframe, textures, ground, bones
+M                   | Show the next ingredient of the material: color, normals, metal, roughness, occlusion, emission
 Space, Tab          | Pause, next animation
 H                   | Show or hide the help
 Escape              | Quit
@@ -64,5 +65,9 @@ Escape              | Quit
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
 Images are read in PNG, JPEG, TGA, BMP, PSD and GIF.
 
-These parts of a model are not shown yet: DDS images, normal maps and other PBR maps, cut-out transparency and morph targets.
+The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
+Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
+Glass is drawn as a thin veil: it does not bend the light.
+
+These parts of a model are not shown yet: DDS images, morph targets, moved textures, and the extra layers of glTF such as clearcoat and sheen.
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

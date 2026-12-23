@@ -27,8 +27,17 @@ public sealed class ModelImporter
     // is the rate that Assimp documents for a file that gives none
     private const double DefaultTicksPerSecond = 25;
 
+    // is the number of a material without light in Assimp
+    private const int UnlitShading = 9;
+
+    private const float Gamma = 2.2f;
+
+    // keeps a part of the color of glass, which is drawn as a thin veil and does not bend the light
+    private const float GlassClearness = 0.75f;
+
     private readonly string _folder;
     private readonly string _fileName;
+    private readonly bool _isGltf;
     private readonly Assimp.Scene _scene;
     private readonly List<ModelNode> _nodes = [];
     private readonly Dictionary<string, int> _nodeIndices = [];
@@ -41,6 +50,7 @@ public sealed class ModelImporter
         _scene = scene;
         _folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         _fileName = Path.GetFileName(path);
+        _isGltf = Path.GetExtension(path).ToLowerInvariant() is ".gltf" or ".glb";
     }
 
     public static ModelScene Load(string path)
@@ -104,6 +114,13 @@ public sealed class ModelImporter
         }
     }
 
+    private static Vector2[] ReadCoordinates(Mesh mesh, int set)
+    {
+        return mesh.HasTextureCoords(set)
+            ? [.. mesh.TextureCoordinateChannels[set].Select(value => new Vector2(value.X, value.Y))]
+            : new Vector2[mesh.VertexCount];
+    }
+
     private ModelPart ReadPart(int node, Mesh mesh, List<ModelMaterial> materials)
     {
         if (mesh.MeshAnimationAttachmentCount > 0)
@@ -114,20 +131,31 @@ public sealed class ModelImporter
         var colors = mesh.HasVertexColors(0) ? mesh.VertexColorChannels[0] : null;
         // ignores colors that are all black, which some exporters write for a mesh that nobody painted
         var hasColors = colors is not null && colors.Exists(color => color.X > 0 || color.Y > 0 || color.Z > 0);
-        var coordinates = mesh.HasTextureCoords(0) ? mesh.TextureCoordinateChannels[0] : null;
+        var coordinates = ReadCoordinates(mesh, 0);
+        // repeats the first set, because a material can name a second one that the mesh does not have
+        var secondCoordinates = mesh.HasTextureCoords(1) ? ReadCoordinates(mesh, 1) : coordinates;
         var vertices = new ModelVertex[mesh.VertexCount];
         for (var i = 0; i < vertices.Length; i++)
         {
             vertices[i] = new ModelVertex(
                 mesh.Vertices[i],
                 mesh.HasNormals ? mesh.Normals[i] : Vector3.Up,
-                hasColors ? new Color(colors![i].X, colors[i].Y, colors[i].Z) : Color.White,
-                coordinates is null ? Vector2.Zero : new Vector2(coordinates[i].X, coordinates[i].Y));
+                hasColors ? ToVertexColor(colors![i]) : Color.White,
+                coordinates[i],
+                secondCoordinates[i]);
         }
 
         int[] indices = [.. mesh.Faces.Where(face => face.IndexCount == 3).SelectMany(face => face.Indices)];
         var (bones, weights) = ReadBones(mesh);
         return new ModelPart(mesh.Name, node, vertices, indices, materials[mesh.MaterialIndex], bones, weights);
+    }
+
+    // stores the colors as an image does, because eight bits are too few for linear values
+    private Color ToVertexColor(System.Numerics.Vector4 color)
+    {
+        return _isGltf
+            ? new Color(MathF.Pow(color.X, 1 / Gamma), MathF.Pow(color.Y, 1 / Gamma), MathF.Pow(color.Z, 1 / Gamma))
+            : new Color(color.X, color.Y, color.Z);
     }
 
     private (ModelBone[] Bones, BoneWeights[] Weights) ReadBones(Mesh mesh)
@@ -187,37 +215,140 @@ public sealed class ModelImporter
 
     private ModelMaterial ReadMaterial(Material material)
     {
-        ModelImage? image = null;
         // reads the PBR slot too, because recent exporters leave the classic one empty
-        if (material.GetMaterialTexture(TextureType.Diffuse, 0, out var slot) || material.GetMaterialTexture(TextureType.BaseColor, 0, out slot))
-        {
-            image = ReadImage(slot.FilePath);
-        }
-
+        var baseMap = ReadMap(material, isColor: true, TextureType.Diffuse, TextureType.BaseColor);
         var color = material.HasColorDiffuse
             ? new Vector3(material.ColorDiffuse.X, material.ColorDiffuse.Y, material.ColorDiffuse.Z)
             : Vector3.One;
         // shows the image as it is when the color would turn it black
-        if (image is not null && color == Vector3.Zero)
+        if (baseMap is not null && color == Vector3.Zero && !_isGltf)
         {
             color = Vector3.One;
         }
 
-        // takes zero as opaque, because some exporters write the transparency in the place of the opacity
-        var opacity = material is { HasOpacity: true, Opacity: > 0 } ? MathHelper.Clamp(material.Opacity, 0, 1) : 1;
-        return new ModelMaterial(material.Name, color, opacity, image);
-    }
-
-    private ModelImage? ReadImage(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
+        var metalMap = ReadMap(material, isColor: false, TextureType.Metalness, TextureType.GltfMetallicRoughness);
+        var roughMap = ReadMap(material, isColor: false, TextureType.Roughness, TextureType.GltfMetallicRoughness);
+        var opacityMap = ReadMap(material, isColor: false, TextureType.Opacity);
+        var emissiveMap = ReadMap(material, isColor: false, TextureType.Emissive, TextureType.EmissionColor);
+        // stays dark without its image, because the whole surface would glow
+        var isLightLost = emissiveMap is null && HasMap(material, TextureType.Emissive, TextureType.EmissionColor);
+        var emissive = material.HasColorEmissive && !isLightLost
+            ? new Vector3(material.ColorEmissive.X, material.ColorEmissive.Y, material.ColorEmissive.Z)
+            : Vector3.Zero;
+        // lights the image when the color would turn it off, which only glTF means on purpose
+        if (emissiveMap is not null && emissive == Vector3.Zero && !_isGltf)
         {
-            return null;
+            emissive = Vector3.One;
         }
 
+        return new ModelMaterial(material.Name)
+        {
+            Color = ToLinear(color),
+            Opacity = ReadOpacity(material) * (1 - (ReadTransmission(material) * GlassClearness)),
+            AlphaMode = ReadAlphaMode(material, baseMap, opacityMap),
+            AlphaCutoff = ReadFloat(material, "$mat.gltf.alphaCutoff", 0.5f),
+            Metallic = ReadFloat(material, "$mat.metallicFactor", metalMap is null ? 0 : 1),
+            Roughness = ReadFloat(material, "$mat.roughnessFactor", roughMap is null ? ModelMaterial.DefaultRoughness : 1),
+            Emissive = ToLinear(emissive) * ReadFloat(material, "$mat.emissiveIntensity", 1),
+            NormalScale = ReadFloat(material, "$tex.scale", 1, TextureType.Normals),
+            OcclusionStrength = ReadFloat(material, "$tex.strength", 1, TextureType.Lightmap),
+            SecondCoordinates =
+                FindSecond(material, MaterialMaps.Base, TextureType.Diffuse, TextureType.BaseColor)
+                | FindSecond(material, MaterialMaps.Metal, TextureType.Metalness, TextureType.GltfMetallicRoughness)
+                | FindSecond(material, MaterialMaps.Rough, TextureType.Roughness, TextureType.GltfMetallicRoughness)
+                | FindSecond(material, MaterialMaps.Normal, TextureType.Normals, TextureType.NormalCamera)
+                | FindSecond(material, MaterialMaps.Occlusion, TextureType.Lightmap)
+                | FindSecond(material, MaterialMaps.Emissive, TextureType.Emissive, TextureType.EmissionColor)
+                | FindSecond(material, MaterialMaps.Opacity, TextureType.Opacity),
+            IsUnlit = ReadShading(material) == UnlitShading,
+            BaseMap = baseMap,
+            MetalMap = metalMap,
+            RoughMap = roughMap,
+            NormalMap = ReadMap(material, isColor: false, TextureType.Normals, TextureType.NormalCamera),
+            // reads this slot in glTF only, because it holds a colored light in the other formats
+            OcclusionMap = _isGltf ? ReadMap(material, isColor: false, TextureType.Lightmap) : null,
+            EmissiveMap = emissiveMap,
+            // uses the alpha of the image when the two are the same
+            OpacityMap = opacityMap == baseMap ? null : opacityMap
+        };
+    }
+
+    private static float ReadFloat(Material material, string name, float fallback, TextureType type = TextureType.None)
+    {
+        return material.GetProperty(Material.CreateFullyQualifiedName(name, type, 0)) is { } property ? property.GetFloatValue() : fallback;
+    }
+
+    private static float ReadTransmission(Material material)
+    {
+        return MathHelper.Clamp(ReadFloat(material, "$mat.transmission.factor", 0), 0, 1);
+    }
+
+    private static TextureSlot? FindSlot(Material material, params ReadOnlySpan<TextureType> types)
+    {
+        foreach (var type in types)
+        {
+            if (material.GetMaterialTexture(type, 0, out var slot) && !string.IsNullOrWhiteSpace(slot.FilePath))
+            {
+                return slot;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasMap(Material material, params ReadOnlySpan<TextureType> types)
+    {
+        return FindSlot(material, types) is not null;
+    }
+
+    private static MaterialMaps FindSecond(Material material, MaterialMaps map, params ReadOnlySpan<TextureType> types)
+    {
+        return FindSlot(material, types) is { UVIndex: > 0 } ? map : MaterialMaps.None;
+    }
+
+    private static int ReadShading(Material material)
+    {
+        // reads the bytes, because the file importers do not agree on the type of this property
+        return material.GetNonTextureProperty("$mat.shadingm")?.RawData is { Length: >= 4 } data ? BitConverter.ToInt32(data) : 0;
+    }
+
+    private float ReadOpacity(Material material)
+    {
+        // takes zero as opaque, because some exporters write the transparency in the place of the opacity
+        return material.HasOpacity && (_isGltf || material.Opacity > 0) ? MathHelper.Clamp(material.Opacity, 0, 1) : 1;
+    }
+
+    private AlphaMode ReadAlphaMode(Material material, ModelImage? baseMap, ModelImage? opacityMap)
+    {
+        return material.GetNonTextureProperty("$mat.gltf.alphaMode")?.GetStringValue() switch
+        {
+            "MASK" => AlphaMode.Cutout,
+            "BLEND" => AlphaMode.Blend,
+            "OPAQUE" when ReadTransmission(material) > 0 => AlphaMode.Blend,
+            "OPAQUE" => AlphaMode.Opaque,
+            _ when ReadOpacity(material) < 1 => AlphaMode.Blend,
+            // takes a cut rather than a blend, because leaves and hair are far more common than glass, and need no order
+            _ when opacityMap is not null => AlphaMode.Cutout,
+            _ => baseMap is null ? AlphaMode.Opaque : AlphaMode.Unknown
+        };
+    }
+
+    // reads the colors of glTF as they are, because it is the only format that defines them as linear
+    private Vector3 ToLinear(Vector3 color)
+    {
+        return _isGltf ? color : new Vector3(MathF.Pow(color.X, Gamma), MathF.Pow(color.Y, Gamma), MathF.Pow(color.Z, Gamma));
+    }
+
+    private ModelImage? ReadMap(Material material, bool isColor, params ReadOnlySpan<TextureType> types)
+    {
+        return FindSlot(material, types) is { } slot ? ReadImage(slot.FilePath, isColor) : null;
+    }
+
+    private ModelImage? ReadImage(string path, bool isColor)
+    {
         if (!_images.TryGetValue(path, out var image))
         {
-            image = _scene.GetEmbeddedTexture(path) is { } embedded ? ReadEmbeddedImage(path, embedded) : ReadImageFile(path);
+            image = _scene.GetEmbeddedTexture(path) is { } embedded ? ReadEmbeddedImage(path, embedded) : ReadImageFile(path, isColor);
             _images[path] = image;
         }
 
@@ -233,10 +364,10 @@ public sealed class ModelImporter
                 texture.Width, texture.Height);
     }
 
-    private ModelImage? ReadImageFile(string path)
+    private ModelImage? ReadImageFile(string path, bool isColor)
     {
         // falls back on the image named after the model, as Quake models do without naming it
-        if ((TextureFinder.Find(_folder, path) ?? TextureFinder.Find(_folder, _fileName)) is { } file)
+        if ((TextureFinder.Find(_folder, path) ?? (isColor ? TextureFinder.Find(_folder, _fileName) : null)) is { } file)
         {
             return new ModelImage(file, File.ReadAllBytes(file));
         }

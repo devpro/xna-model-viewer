@@ -1,0 +1,242 @@
+// Physically based material, with the metal and roughness model of glTF.
+// The result is compiled into Material.mgfxo, see CONTRIBUTING.md.
+//
+// A shader has two parts. The vertex shader runs once per vertex and places it on the screen.
+// The pixel shader runs once per pixel and gives its color, from a few questions:
+//   1. What is the surface here?     The maps: color, metal, roughness, normal.
+//   2. What light does it get?       Three lamps, and an environment all around.
+//   3. How much reaches the eye?     A part is scattered (diffuse), a part is reflected (specular).
+//   4. How to show it on a screen?   Tone mapping, then gamma.
+
+#define PI 3.14159265
+
+float4x4 World;
+float4x4 WorldViewProjection;
+float4x4 NormalMatrix;
+float3 EyePosition;
+
+float4 BaseColor;
+float3 Emissive;
+float Metallic;
+float Roughness;
+float NormalScale;
+float OcclusionStrength;
+// hides a pixel under this alpha, or no pixel at all when it is negative
+float AlphaCutoff;
+// is 1 to show the color without any light
+float Unlit;
+// selects one ingredient to show, or 0 for the whole
+float Channel;
+
+// tell for each map if it uses the second coordinates: base, metal, rough, normal, then occlusion, emissive, opacity
+float4 SecondUvA;
+float3 SecondUvB;
+
+Texture2D BaseMap;
+Texture2D MetalMap;
+Texture2D RoughMap;
+Texture2D NormalMap;
+Texture2D OcclusionMap;
+Texture2D EmissiveMap;
+Texture2D OpacityMap;
+
+sampler2D BaseSampler = sampler_state { Texture = <BaseMap>; };
+sampler2D MetalSampler = sampler_state { Texture = <MetalMap>; };
+sampler2D RoughSampler = sampler_state { Texture = <RoughMap>; };
+sampler2D NormalSampler = sampler_state { Texture = <NormalMap>; };
+sampler2D OcclusionSampler = sampler_state { Texture = <OcclusionMap>; };
+sampler2D EmissiveSampler = sampler_state { Texture = <EmissiveMap>; };
+sampler2D OpacitySampler = sampler_state { Texture = <OpacityMap>; };
+
+struct VertexInput
+{
+    float4 Position : POSITION0;
+    float3 Normal : NORMAL0;
+    float4 Color : COLOR0;
+    float2 Uv : TEXCOORD0;
+    float2 SecondUv : TEXCOORD1;
+};
+
+struct PixelInput
+{
+    float4 Position : SV_POSITION;
+    float4 Color : COLOR0;
+    float4 Uv : TEXCOORD0;
+    float3 WorldPosition : TEXCOORD1;
+    float3 Normal : TEXCOORD2;
+};
+
+PixelInput PlaceVertex(VertexInput input)
+{
+    PixelInput output;
+    output.Position = mul(input.Position, WorldViewProjection);
+    output.WorldPosition = mul(input.Position, World).xyz;
+    output.Normal = mul(input.Normal, (float3x3)NormalMatrix);
+    output.Color = input.Color;
+    output.Uv = float4(input.Uv, input.SecondUv);
+    return output;
+}
+
+// Images store more detail in the dark tones, where the eye sees better. Light only adds up on linear values.
+float3 ToLinear(float3 color)
+{
+    return pow(abs(color), 2.2);
+}
+
+float3 ToScreen(float3 color)
+{
+    return pow(saturate(color), 1 / 2.2);
+}
+
+// Bends the normal with the normal map, which fakes small relief without any triangle.
+// The map is written along the axes of the image. They are found from how the position and the coordinates
+// change between two pixels, so that a model needs no tangents in its file.
+float3 BendNormal(float3 normal, float3 position, float2 uv)
+{
+    float3 detail = tex2D(NormalSampler, uv).xyz * 2 - 1;
+    detail.xy *= NormalScale;
+
+    float3 positionX = ddx(position);
+    float3 positionY = ddy(position);
+    float2 uvX = ddx(uv);
+    float2 uvY = ddy(uv);
+    float3 acrossY = cross(positionY, normal);
+    float3 acrossX = cross(normal, positionX);
+    // follows the side that is seen, because the screen axes are mirrored on the back of a face
+    float side = dot(positionX, acrossY) < 0 ? -1 : 1;
+    float3 tangent = (acrossY * uvX.x + acrossX * uvY.x) * side;
+    // goes up in the image, where the coordinates go down
+    float3 bitangent = -(acrossY * uvX.y + acrossX * uvY.y) * side;
+    float size = max(dot(tangent, tangent), dot(bitangent, bitangent));
+    float scale = size > 0 ? 1 / sqrt(size) : 0;
+    return normalize(tangent * scale * detail.x + bitangent * scale * detail.y + normal * detail.z);
+}
+
+// Turns a normal to the eye, because old models have faces in both directions and thin parts are seen from behind.
+float3 FaceEye(float3 normal, float3 position, float3 eye)
+{
+    float3 face = cross(ddx(position), ddy(position));
+    face *= dot(face, eye) < 0 ? -1 : 1;
+    return dot(normal, face) < 0 ? -normal : normal;
+}
+
+// A soft lamp seen in a reflection: small and sharp on a mirror, large and faint on a rough surface.
+float SoftBox(float3 direction, float3 lamp, float roughness)
+{
+    float sharpness = lerp(60, 2, sqrt(roughness));
+    return exp(sharpness * (dot(direction, lamp) - 1)) * lerp(1, 0.25, roughness);
+}
+
+// A photo studio made of a few formulas: a floor, a sky and two soft lamps.
+// Metal has no color of its own, so it looks black without something around to reflect.
+float3 GetEnvironment(float3 direction, float roughness)
+{
+    float blur = lerp(0.1, 1, roughness);
+    float3 color = lerp(float3(0.17, 0.16, 0.15), float3(0.62, 0.68, 0.78), smoothstep(-blur, blur, direction.y));
+    color += float3(2.4, 2.3, 2.1) * SoftBox(direction, float3(-0.62, 0.52, 0.59), roughness);
+    color += float3(1.2, 1.4, 1.7) * SoftBox(direction, float3(0.86, 0.37, -0.35), roughness);
+    return color;
+}
+
+// Adds one lamp, with the usual formula of games (Cook-Torrance with GGX).
+float3 AddLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 diffuse, float3 mirror, float roughness)
+{
+    float3 halfway = normalize(lamp + eye);
+    float normalLamp = saturate(dot(normal, lamp));
+    float normalEye = max(dot(normal, eye), 0.001);
+    float normalHalf = saturate(dot(normal, halfway));
+    float alpha = roughness * roughness;
+    float alphaSquare = alpha * alpha;
+
+    // how many tiny mirrors of the surface face the right way: few when it is rough, so the highlight is wide and faint
+    float spread = normalHalf * normalHalf * (alphaSquare - 1) + 1;
+    float distribution = alphaSquare / (PI * spread * spread);
+    // how many of them are not hidden by the others
+    float shadow = 0.5 / max(lerp(2 * normalLamp * normalEye, normalLamp + normalEye, alpha), 0.001);
+    // everything reflects more at a low angle, like a lake far away
+    float3 fresnel = mirror + (1 - mirror) * pow(1 - saturate(dot(eye, halfway)), 5);
+
+    return (diffuse * (1 - fresnel) / PI + fresnel * distribution * shadow) * lampColor * normalLamp;
+}
+
+// Reflects the environment, with the approximation of Brian Karis instead of a precomputed table.
+float3 ReflectEnvironment(float3 mirror, float roughness, float normalEye)
+{
+    float4 r = roughness * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
+    float a = min(r.x * r.x, exp2(-9.28 * normalEye)) * r.x + r.y;
+    float2 scale = float2(-1.04, 1.04) * a + r.zw;
+    return mirror * scale.x + scale.y;
+}
+
+// Brings bright light back to what a screen can show, and leaves the other colors as they are.
+// Follows the "PBR Neutral" curve of Khronos, made to show the true colors of a product.
+float3 MapTone(float3 color)
+{
+    float darkest = min(color.r, min(color.g, color.b));
+    float offset = darkest < 0.08 ? darkest - 6.25 * darkest * darkest : 0.04;
+    color -= offset;
+    float peak = max(color.r, max(color.g, color.b));
+    float start = 0.76;
+    float range = 1 - start;
+    float newPeak = 1 - range * range / (max(peak, start) + range - start);
+    float3 bright = color * newPeak / max(peak, 0.001);
+    float white = 1 - 1 / (0.15 * (peak - newPeak) + 1);
+    return peak < start ? color : lerp(bright, newPeak.xxx, white);
+}
+
+float2 SelectUv(float4 uv, float isSecond)
+{
+    return isSecond > 0.5 ? uv.zw : uv.xy;
+}
+
+float4 ShadePixel(PixelInput input) : COLOR0
+{
+    // 1. what is the surface here?
+    float4 image = tex2D(BaseSampler, SelectUv(input.Uv, SecondUvA.x));
+    float alpha = image.a * BaseColor.a * tex2D(OpacitySampler, SelectUv(input.Uv, SecondUvB.z)).g;
+    clip(alpha - AlphaCutoff);
+    float3 base = ToLinear(image.rgb) * ToLinear(input.Color.rgb) * BaseColor.rgb;
+    float metallic = saturate(tex2D(MetalSampler, SelectUv(input.Uv, SecondUvA.y)).b * Metallic);
+    // keeps a little roughness, because a perfect mirror would show a lamp as a single pixel
+    float roughness = clamp(tex2D(RoughSampler, SelectUv(input.Uv, SecondUvA.z)).g * Roughness, 0.045, 1);
+    float occlusion = lerp(1, tex2D(OcclusionSampler, SelectUv(input.Uv, SecondUvB.x)).r, OcclusionStrength);
+    float3 emissive = ToLinear(tex2D(EmissiveSampler, SelectUv(input.Uv, SecondUvB.y)).rgb) * Emissive;
+
+    float3 eye = normalize(EyePosition - input.WorldPosition);
+    float3 normal = FaceEye(normalize(input.Normal), input.WorldPosition, eye);
+    normal = BendNormal(normal, input.WorldPosition, SelectUv(input.Uv, SecondUvA.w));
+
+    // metal reflects with its color and scatters nothing, the rest reflects 4 % in white and scatters its color
+    float3 diffuse = base * (1 - metallic);
+    float3 mirror = lerp(float3(0.04, 0.04, 0.04), base, metallic);
+
+    // 2. and 3. what light does it get, and how much reaches the eye?
+    float normalEye = saturate(dot(normal, eye));
+    float3 light = AddLamp(float3(-0.53, 0.57, 0.63), float3(3.6, 3.4, 3.1), normal, eye, diffuse, mirror, roughness);
+    light += AddLamp(float3(0.72, 0.34, 0.60), float3(0.9, 1.0, 1.2), normal, eye, diffuse, mirror, roughness);
+    light += AddLamp(float3(0.45, 0.45, -0.77), float3(1.3, 1.4, 1.6), normal, eye, diffuse, mirror, roughness);
+    light += diffuse * GetEnvironment(normal, 1) * occlusion;
+    light += ReflectEnvironment(mirror, roughness, normalEye) * GetEnvironment(reflect(-eye, normal), roughness) * occlusion;
+    light += emissive;
+
+    // 4. how to show it on a screen?
+    float3 color = Unlit > 0.5 ? ToScreen(base) : ToScreen(MapTone(light));
+
+    // shows one ingredient instead, to see what the maps hold
+    color = Channel > 0.5 ? ToScreen(base) : color;
+    color = Channel > 1.5 ? normal * 0.5 + 0.5 : color;
+    color = Channel > 2.5 ? metallic.xxx : color;
+    color = Channel > 3.5 ? roughness.xxx : color;
+    color = Channel > 4.5 ? occlusion.xxx : color;
+    color = Channel > 5.5 ? ToScreen(emissive) : color;
+    return float4(color, alpha);
+}
+
+technique Material
+{
+    pass Main
+    {
+        VertexShader = compile vs_3_0 PlaceVertex();
+        PixelShader = compile ps_3_0 ShadePixel();
+    }
+}

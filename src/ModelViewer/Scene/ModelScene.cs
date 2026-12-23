@@ -15,13 +15,6 @@ public sealed record ModelBone(int Node, Matrix Offset);
 public record struct BoneWeights(int Bone0, int Bone1, int Bone2, int Bone3, Vector4 Weights);
 
 /// <summary>
-/// An image, either as the bytes of a file or as raw pixels when it has a size.
-/// </summary>
-public sealed record ModelImage(string Name, byte[] Data, Color[]? Pixels = null, int Width = 0, int Height = 0);
-
-public sealed record ModelMaterial(string Name, Vector3 Color, float Opacity, ModelImage? Image);
-
-/// <summary>
 /// The triangles of one mesh, with one material. A part without a bone follows its node.
 /// </summary>
 public sealed record ModelPart(

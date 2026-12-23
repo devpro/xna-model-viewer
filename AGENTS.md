@@ -82,6 +82,8 @@ Applies to Markdown, code comments, commit messages, command output, input descr
 - What differs from one format to another is handled in `ModelImporter`, with a comment that gives the reason and a test when it can be reproduced.
 - A file is never trusted: a bad one gives a message on the screen, and an absolute path in it is never followed.
 - What a file asks for and the viewer does not show is a warning on the screen, never silent.
+- A change to `Material.fx` is committed with `Material.mgfxo`, compiled again as `CONTRIBUTING.md` tells.
+  It is checked on the `glTF samples` made for it: `NormalTangentTest`, `MetalRoughSpheres` and `AlphaBlendModeTest`.
 - A new key gets a `KeyHint` in `ViewerGame.GetHints`, shown only when it acts on the current model.
 - The models that open by default are in `src/ModelViewer/Models`, with their images.
 - A pack of `download_library.mjs` is pinned to a commit of the repository of its author, and its license allows the download.

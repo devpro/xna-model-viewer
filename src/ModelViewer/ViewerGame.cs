@@ -42,6 +42,7 @@ public sealed class ViewerGame : Game
     private int _clip;
     private float _time;
     private int _quarterTurns;
+    private MaterialChannel _channel;
     private int _updates;
     private bool _isPaused;
     private bool _isWireframe;
@@ -273,6 +274,11 @@ public sealed class ViewerGame : Game
             PlaceModel();
         }
 
+        if (IsPressed(Keys.M))
+        {
+            _channel = (MaterialChannel)(((int)_channel + 1) % Enum.GetValues<MaterialChannel>().Length);
+        }
+
         _isPaused ^= IsPressed(Keys.Space);
         _isWireframe ^= IsPressed(Keys.W);
         _hasTextures ^= IsPressed(Keys.T);
@@ -393,7 +399,7 @@ public sealed class ViewerGame : Game
             _lines.DrawGrid(_bounds, view, projection);
         }
 
-        _renderer.Draw(_nodes, _world, view, projection, _isWireframe, _hasTextures);
+        _renderer.Draw(_nodes, _world, view, projection, new RenderOptions(_isWireframe, _hasTextures, _channel));
         if (_hasBones)
         {
             _lines.DrawSkeleton(_scene, _nodes, _world, view, projection);
@@ -436,8 +442,9 @@ public sealed class ViewerGame : Game
             yield return new KeyHint("R", "Reset view", _keyboard.IsKeyDown(Keys.R));
             yield return new KeyHint("U", "Up axis", _quarterTurns > 0);
             yield return new KeyHint("W", "Wireframe", _isWireframe);
+            yield return new KeyHint("M", $"View: {_channel}", _channel != MaterialChannel.Material);
             yield return new KeyHint("G", "Ground", _hasGrid);
-            if (_scene.Parts.Any(part => part.Material.Image is not null))
+            if (_scene.Parts.Any(part => part.Material.Images.Any()))
             {
                 yield return new KeyHint("T", "Textures", _hasTextures);
             }

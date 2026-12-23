@@ -29,7 +29,7 @@ public sealed class ModelImporterTest : IDisposable
         scene.BoneCount.Should().Be(bones);
         scene.Clips.Should().HaveCount(clips);
         scene.Warnings.Should().BeEmpty();
-        scene.Parts.Should().Contain(part => part.Material.Image != null);
+        scene.Parts.Should().Contain(part => part.Material.BaseMap != null);
         scene.Parts.SelectMany(part => part.Vertices).Should().OnlyContain(vertex => Math.Abs(vertex.Normal.Length() - 1) < 0.01f);
     }
 
@@ -88,7 +88,7 @@ public sealed class ModelImporterTest : IDisposable
         scene.TriangleCount.Should().Be(1);
         scene.Bounds.Max.Should().Be(new Vector3(2, 3, 0));
         scene.Parts[0].Vertices.Should().OnlyContain(vertex => vertex.Normal == Vector3.Backward && vertex.Color == Color.White);
-        scene.Parts[0].Material.Image.Should().BeNull();
+        scene.Parts[0].Material.BaseMap.Should().BeNull();
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class ModelImporterTest : IDisposable
         var scene = ModelImporter.Load(_folder.Write("ogre.obj", "mtllib red.mtl\nusemtl red\n" + Triangle));
 
         scene.Warnings.Should().BeEmpty();
-        scene.Parts[0].Material.Image!.Name.Should().EndWith("ogre.png");
+        scene.Parts[0].Material.BaseMap!.Name.Should().EndWith("ogre.png");
     }
 
     [Theory]
