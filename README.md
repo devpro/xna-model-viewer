@@ -64,6 +64,7 @@ P                   | Show or hide the parts: point at one to see what it is mad
 A                   | Show all the parts again
 Drag on a shape     | Change the other shapes of the model, such as a smile, under the list of the parts. Right click to give it back to the file
 F                   | Find a model by a part of its name, or of the name of its pack
+V, Shift + V        | Next or previous version of the model, such as another paint of a car
 N                   | Change the light: evening (dark and warm), night (darker), studio (bright)
 M                   | Show the next ingredient of the material: color, normals, metal, roughness, occlusion, emission
 Space               | Play or pause the animation, also with the button beside the time

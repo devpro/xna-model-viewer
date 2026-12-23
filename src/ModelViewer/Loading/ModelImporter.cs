@@ -61,6 +61,7 @@ public sealed class ModelImporter
     private readonly List<(int Node, int Mesh)> _meshes = [];
     private readonly Dictionary<string, ModelImage?> _images = [];
     private readonly List<string> _warnings = [];
+    private GltfFile? _file;
 
     private ModelImporter(Assimp.Scene scene, string path)
     {
@@ -105,13 +106,16 @@ public sealed class ModelImporter
         var used = _scene.Meshes.Select(mesh => mesh.MaterialIndex).ToHashSet();
         var materials = _scene.Materials.Select((material, i) => used.Contains(i) ? ReadMaterial(material) : new ModelMaterial(material.Name)).ToList();
         var file = _isGltf ? OpenGltf() : null;
+        var shown = _meshes.Where(entry => _scene.Meshes[entry.Mesh].PrimitiveType.HasFlag(PrimitiveType.Triangle)).ToList();
+        IReadOnlyList<(string Name, int?[] Materials)> variants = [];
         if (file is not null)
         {
+            _file = file;
+            variants = AddVariants(file, materials);
             AddFilms(file, materials);
         }
 
-        var parts = _meshes
-            .Where(entry => _scene.Meshes[entry.Mesh].PrimitiveType.HasFlag(PrimitiveType.Triangle))
+        var parts = shown
             .Select(entry => ReadPart(entry.Node, _scene.Meshes[entry.Mesh], materials))
             .ToList();
         if (parts.Count == 0 && !_scene.HasAnimations)
@@ -120,7 +124,10 @@ public sealed class ModelImporter
         }
 
         var materialMoves = file is not null && _scene.HasAnimations ? GltfMaterialMoves.Read(file, materials, _warnings) : null;
-        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? []))], [.. _warnings.Distinct()]);
+        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? []))], [.. _warnings.Distinct()])
+        {
+            Variants = ReadVariants(variants, [.. shown.Select(entry => entry.Mesh)], parts, materials)
+        };
         // stops here on a damaged file, because the camera cannot frame such a size
         if (!float.IsFinite((scene.Bounds.Max - scene.Bounds.Min).Length()))
         {
@@ -137,13 +144,71 @@ public sealed class ModelImporter
     {
         try
         {
-            return GltfFile.Open(_path, FilmExtension, "KHR_animation_pointer");
+            return GltfFile.Open(_path, FilmExtension, GltfVariants.Extension, "KHR_animation_pointer");
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException or OverflowException or ArgumentException)
         {
             _warnings.Add($"A part of the materials is not read: {exception.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Reads the versions of the model, and adds the materials that only they use.
+    /// </summary>
+    private IReadOnlyList<(string Name, int?[] Materials)> AddVariants(GltfFile file, List<ModelMaterial> materials)
+    {
+        var count = materials.Count;
+        try
+        {
+            var variants = GltfVariants.Read(file);
+            if (variants.Count == 0)
+            {
+                return [];
+            }
+
+            if (file.Primitives.Count != _scene.MeshCount)
+            {
+                throw new InvalidDataException("the parts are not the ones of the file");
+            }
+
+            var missing = variants.SelectMany(variant => variant.Materials).OfType<int>().Distinct().Where(material => file.FindMaterial(material) < 0).ToList();
+            if (missing.Count > 0)
+            {
+                using var context = new AssimpContext();
+                using var stream = new MemoryStream(GltfVariants.WriteMaterials(file, missing));
+                var scene = context.ImportFileFromStream(stream, PostProcessSteps.None, "gltf");
+                materials.AddRange(scene.Materials.Take(missing.Count).Select(ReadMaterial));
+                for (var i = 0; i < missing.Count; i++)
+                {
+                    file.AddMaterial(missing[i], count + i);
+                }
+            }
+
+            return variants;
+        }
+        // shows the model without its versions, because a damaged file can fail in many ways
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            materials.RemoveRange(count, materials.Count - count);
+            _warnings.Add($"The versions of the model are not read: {exception.Message}");
+            return [];
+        }
+    }
+
+    private List<ModelVariant> ReadVariants(
+        IReadOnlyList<(string Name, int?[] Materials)> variants, IReadOnlyList<int> meshes, List<ModelPart> parts, List<ModelMaterial> materials)
+    {
+        var result = variants.Select(variant => new ModelVariant(variant.Name, [.. meshes.Select((mesh, part) => FindMaterial(variant.Materials[mesh], part))])).ToList();
+        // adds what the file shows first when it is none of its versions, so that it can be seen again
+        if (result.Count > 0 && !result.Exists(variant => variant.Materials.Zip(parts, (material, part) => ReferenceEquals(material, part.Material)).All(isSame => isSame)))
+        {
+            result.Insert(0, new ModelVariant("As in the file", [.. parts.Select(part => part.Material)]));
+        }
+
+        return result.Count > 1 ? result : [];
+
+        ModelMaterial FindMaterial(int? material, int part) => material is { } index ? materials[_file!.FindMaterial(index)] : parts[part].Material;
     }
 
     /// <summary>
@@ -171,8 +236,8 @@ public sealed class ModelImporter
                     FilmIor = ReadNumber("iridescenceIor", 1.3f),
                     ThinnestFilm = ReadNumber("iridescenceThicknessMinimum", 100),
                     ThickestFilm = ReadNumber("iridescenceThicknessMaximum", 400),
-                    FilmMap = file.ReadImage(map, path => ReadImage(path, isColor: false)),
-                    FilmThicknessMap = file.ReadImage(thicknessMap, path => ReadImage(path, isColor: false)),
+                    FilmMap = Share(file.ReadImage(map, path => ReadImage(path, isColor: false))),
+                    FilmThicknessMap = Share(file.ReadImage(thicknessMap, path => ReadImage(path, isColor: false))),
                     Placements = new Dictionary<MaterialMap, MapPlacement>(materials[place].Placements)
                     {
                         [MaterialMap.Film] = ToPlacement(map), [MaterialMap.FilmThickness] = ToPlacement(thicknessMap)
@@ -347,11 +412,14 @@ public sealed class ModelImporter
             emissive = Vector3.One;
         }
 
+        var alphaMode = ReadAlphaMode(material, baseMap, opacityMap);
+        // stays solid when it is cut out, because the veil of glass would be under the limit of the cut and nothing would be left
+        var clearness = alphaMode == AlphaMode.Cutout ? 0 : ReadTransmission(material) * GlassClearness;
         return new ModelMaterial(material.Name)
         {
             Color = ToLinear(color),
-            Opacity = ReadOpacity(material) * (1 - (ReadTransmission(material) * GlassClearness)),
-            AlphaMode = ReadAlphaMode(material, baseMap, opacityMap),
+            Opacity = ReadOpacity(material) * (1 - clearness),
+            AlphaMode = alphaMode,
             AlphaCutoff = ReadFloat(material, "$mat.gltf.alphaCutoff", 0.5f),
             Metallic = ReadFloat(material, "$mat.metallicFactor", metalMap is null ? 0 : 1),
             Roughness = ReadFloat(material, "$mat.roughnessFactor", roughMap is null ? ModelMaterial.DefaultRoughness : 1),
@@ -528,8 +596,25 @@ public sealed class ModelImporter
     {
         if (!_images.TryGetValue(path, out var image))
         {
-            image = _scene.GetEmbeddedTexture(path) is { } embedded ? ReadEmbeddedImage(path, embedded) : ReadImageFile(path, isColor);
+            image = GltfVariants.FindImage(path) is { } number && _file is not null ? Share(_file.ReadImage(number, file => ReadImage(file, isColor)))
+                : _scene.GetEmbeddedTexture(path) is { } embedded ? ReadEmbeddedImage(path, embedded) : ReadImageFile(path, isColor);
             _images[path] = image;
+        }
+
+        return image;
+    }
+
+    /// <summary>
+    /// Gives the image that Assimp already read when it is the same, so that the graphics card holds it once.
+    /// </summary>
+    private ModelImage? Share(ModelImage? image)
+    {
+        for (var i = 0; image is not null && i < _scene.TextureCount; i++)
+        {
+            if (_scene.Textures[i] is { IsCompressed: true } texture && texture.CompressedData.AsSpan().SequenceEqual(image.Data))
+            {
+                return ReadImage($"*{i}", isColor: false);
+            }
         }
 
         return image;

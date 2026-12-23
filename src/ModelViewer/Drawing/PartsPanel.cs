@@ -35,6 +35,11 @@ public sealed class PartsPanel
     public bool HasHidden => _hidden.Count > 0;
 
     /// <summary>
+    /// Gets or sets the version of the model on the screen, which changes what the parts are made of.
+    /// </summary>
+    public ModelVariant? Variant { get; set; }
+
+    /// <summary>
     /// Gets or sets the part under the mouse in the list.
     /// </summary>
     public int? Pointed { get; set; }
@@ -106,7 +111,7 @@ public sealed class PartsPanel
         hud.Rectangle(left, y, Width, DetailHeight, Color.Black * 0.35f);
         y += Margin / 2;
         IEnumerable<string> details = Pointed is { } pointed
-            ? [LibraryPanel.Shorten(_names[pointed], Width - (2 * Margin)), .. Describe(_scene, _scene.Parts[pointed])]
+            ? [LibraryPanel.Shorten(_names[pointed], Width - (2 * Margin)), .. Describe(_scene, _scene.Parts[pointed], Variant?.Materials[pointed])]
             : ["Point at a part to see what it is made of", "", "Click: hide it", "Right click: see it alone", "Wheel: scroll"];
         foreach (var line in details.SelectMany(text => Hud.Wrap(text, Width - (2 * Margin), TextScale)).Take(DetailLines))
         {
@@ -118,9 +123,9 @@ public sealed class PartsPanel
     /// <summary>
     /// Tells what a part is made of, one idea per line.
     /// </summary>
-    public static IEnumerable<string> Describe(ModelScene scene, ModelPart part)
+    public static IEnumerable<string> Describe(ModelScene scene, ModelPart part, ModelMaterial? variant = null)
     {
-        var material = part.Material;
+        var material = variant ?? part.Material;
         yield return $"{part.Indices.Length / 3} triangles";
         yield return part.IsSkinned ? $"Moved by {part.Bones.Length} bones" : $"Moved by {scene.Nodes[part.Node].Name}";
         if (!string.IsNullOrWhiteSpace(material.Name))

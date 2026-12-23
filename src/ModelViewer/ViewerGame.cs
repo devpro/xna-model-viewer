@@ -60,6 +60,7 @@ public sealed class ViewerGame : Game
     private KeyboardState _previousKeyboard;
     private MouseState _previousMouse;
     private int _clip;
+    private int _variant;
     private int _quarterTurns;
     private MaterialChannel _channel;
     private int _updates;
@@ -350,12 +351,22 @@ public sealed class ViewerGame : Game
         _shapeSliders = _scene is null ? null : new ShapesPanel(_scene);
         _draggedShape = null;
         _quarterTurns = 0;
+        SelectVariant(_scene?.FirstVariant ?? 0);
         _messages.Clear();
         _messages.AddRange(_scene?.Warnings ?? []);
         _messages.AddRange(_renderer?.Warnings ?? []);
         ListClips();
         Pose();
         PlaceModel();
+    }
+
+    private void SelectVariant(int index)
+    {
+        _variant = index;
+        if (_scene is { Variants.Count: > 0 } scene)
+        {
+            _renderer!.Variant = _parts!.Variant = scene.Variants[index];
+        }
     }
 
     private void Pose()
@@ -540,6 +551,12 @@ public sealed class ViewerGame : Game
         {
             var isFaster = _keyboard.IsKeyDown(Keys.LeftShift) || _keyboard.IsKeyDown(Keys.RightShift);
             _player.ChangeSpeed(isFaster ? 1 : -1);
+        }
+
+        if (IsPressed(Keys.V) && _scene is { Variants.Count: var variants and > 0 })
+        {
+            var isBackward = _keyboard.IsKeyDown(Keys.LeftShift) || _keyboard.IsKeyDown(Keys.RightShift);
+            SelectVariant((_variant + (isBackward ? variants - 1 : 1)) % variants);
         }
 
         if (IsPressed(Keys.U))
@@ -866,6 +883,11 @@ public sealed class ViewerGame : Game
                 yield return new KeyHint("A", "Show all");
             }
 
+            if (_scene.Variants.Count > 0)
+            {
+                yield return new KeyHint("V", "Version", _keyboard.IsKeyDown(Keys.V));
+            }
+
             yield return new KeyHint("Drag", "Turn");
             yield return new KeyHint("Right drag", "Move");
             yield return new KeyHint("Wheel", "Zoom");
@@ -874,7 +896,7 @@ public sealed class ViewerGame : Game
             yield return new KeyHint("W", "Wireframe", _isWireframe);
             yield return new KeyHint("M", $"View: {_channel}", _channel != MaterialChannel.Material);
             yield return new KeyHint("G", "Ground", _hasGrid);
-            if (_scene.Parts.Any(part => part.Material.Images.Any()))
+            if (_scene.Materials.Any(material => material.Images.Any()))
             {
                 yield return new KeyHint("T", "Textures", _hasTextures);
             }
@@ -932,6 +954,11 @@ public sealed class ViewerGame : Game
             Write(scene.Name, Color.White);
             Write($"{scene.VertexCount} vertices, {scene.TriangleCount} triangles, {scene.Parts.Count} parts, {scene.BoneCount} bones", Color.LightGray);
             Write($"Size {size.X:G4} x {size.Y:G4} x {size.Z:G4}, ground square {LineRenderer.GetGridStep(_bounds):G4}", Color.LightGray);
+            if (scene.Variants.Count > 0)
+            {
+                Write($"Version: {scene.Variants[_variant].Name} ({_variant + 1}/{scene.Variants.Count})", Color.LightGreen);
+            }
+
             if (_player.Clip is { } clip)
             {
                 Write($"{clip.Name} ({_clip + 1}/{_clips.Count}), {clip.KeyTimes.Count} poses in {_clips[_clip].Source ?? "the file"}", Color.LightGreen);

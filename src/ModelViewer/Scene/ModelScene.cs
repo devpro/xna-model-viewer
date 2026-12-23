@@ -31,6 +31,11 @@ public sealed record ModelPart(
 }
 
 /// <summary>
+/// One of the versions of a model, such as a paint of a car: a material for each part, in the order of the parts.
+/// </summary>
+public sealed record ModelVariant(string Name, IReadOnlyList<ModelMaterial> Materials);
+
+/// <summary>
 /// A model in memory, whatever the format of its file. Needs no graphics device.
 /// </summary>
 public sealed class ModelScene
@@ -62,6 +67,22 @@ public sealed class ModelScene
     public IReadOnlyList<AnimationClip> Clips { get; }
 
     /// <summary>
+    /// Gets the versions of the model, or nothing when there is only one.
+    /// </summary>
+    public IReadOnlyList<ModelVariant> Variants { get; init; } = [];
+
+    /// <summary>
+    /// Gets the place of the version that the file shows first.
+    /// </summary>
+    public int FirstVariant => Math.Max(0, Variants.ToList().FindIndex(IsFirst));
+
+    /// <summary>
+    /// Gets the materials of all the versions.
+    /// </summary>
+    public IEnumerable<ModelMaterial> Materials =>
+        Parts.Select(part => part.Material).Concat(Variants.SelectMany(variant => variant.Materials)).Distinct<ModelMaterial>(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
     /// Gets what the file asks for and the viewer does not show.
     /// </summary>
     public IReadOnlyList<string> Warnings { get; }
@@ -76,6 +97,11 @@ public sealed class ModelScene
     public int TriangleCount => Parts.Sum(part => part.Indices.Length / 3);
 
     public int BoneCount => Parts.SelectMany(part => part.Bones).Select(bone => bone.Node).Distinct().Count();
+
+    private bool IsFirst(ModelVariant variant)
+    {
+        return variant.Materials.Zip(Parts, (material, part) => ReferenceEquals(material, part.Material)).All(isSame => isSame);
+    }
 
     /// <summary>
     /// Places every node in the space of the model.

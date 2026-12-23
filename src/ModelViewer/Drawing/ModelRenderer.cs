@@ -50,8 +50,7 @@ public sealed class ModelRenderer : IDisposable
     private readonly SpriteBatch _spriteBatch;
     private readonly RenderTarget2D _shadowMap;
     private readonly Queue<ModelPart> _missingParts;
-    private readonly List<PartBuffers> _solidParts = [];
-    private readonly List<PartBuffers> _blendedParts = [];
+    private readonly List<PartBuffers> _parts = [];
     private readonly Dictionary<ModelImage, Texture2D> _textures = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ModelImage> _cutouts = new(ReferenceEqualityComparer.Instance);
     private readonly List<string> _warnings = [];
@@ -74,6 +73,11 @@ public sealed class ModelRenderer : IDisposable
     }
 
     public ModelScene Scene { get; }
+
+    /// <summary>
+    /// Gets or sets the version of the model to draw, or nothing for the materials of the parts.
+    /// </summary>
+    public ModelVariant? Variant { get; set; }
 
     /// <summary>
     /// Replaces some materials by what an animation makes of them at this moment.
@@ -113,7 +117,7 @@ public sealed class ModelRenderer : IDisposable
             return false;
         }
 
-        (part.Material.AlphaMode == AlphaMode.Blend ? _blendedParts : _solidParts).Add(new PartBuffers(_device, part, Scene.Parts.Count - _missingParts.Count - 1));
+        _parts.Add(new PartBuffers(_device, part, Scene.Parts.Count - _missingParts.Count - 1));
         return true;
     }
 
@@ -145,14 +149,14 @@ public sealed class ModelRenderer : IDisposable
         _device.BlendState = BlendState.Opaque;
         SetSamplers();
         _effect.CurrentTechnique = _effect.Techniques["ShadowMap"];
-        foreach (var part in _solidParts.Concat(_blendedParts).Where(part => parts?.IsVisible(part.Part) ?? true))
+        foreach (var part in _parts.Where(part => parts?.IsVisible(part.Part) ?? true))
         {
             part.Update(nodes, shapes[part.Index]);
             // lets the light through glass
-            if (part.Part.Material.AlphaMode != AlphaMode.Blend)
+            if (!IsBlended(part))
             {
                 _effect.Parameters["WorldViewProjection"].SetValue(GetWorld(part.Part, nodes, world) * shadowMatrix);
-                SetMaterial(part.Part.Material, hasTextures: true);
+                SetMaterial(GetMaterial(part), hasTextures: true);
                 DrawTriangles(part);
             }
         }
@@ -195,7 +199,7 @@ public sealed class ModelRenderer : IDisposable
 
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
-        foreach (var part in _solidParts.Where(IsVisible))
+        foreach (var part in _parts.Where(part => IsVisible(part) && !IsBlended(part)))
         {
             Draw(part, nodes, world, view * projection, options);
         }
@@ -203,7 +207,7 @@ public sealed class ModelRenderer : IDisposable
         // draws glass after the rest and from the back to the front, because each layer covers what is already there
         _device.DepthStencilState = DepthStencilState.DepthRead;
         _device.BlendState = BlendState.NonPremultiplied;
-        foreach (var part in _blendedParts.Where(IsVisible).OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
+        foreach (var part in _parts.Where(part => IsVisible(part) && IsBlended(part)).OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
         {
             Draw(part, nodes, world, view * projection, options);
         }
@@ -225,7 +229,7 @@ public sealed class ModelRenderer : IDisposable
             texture.Dispose();
         }
 
-        foreach (var part in _solidParts.Concat(_blendedParts))
+        foreach (var part in _parts)
         {
             part.Dispose();
         }
@@ -249,6 +253,17 @@ public sealed class ModelRenderer : IDisposable
     private static Matrix GetWorld(ModelPart part, Matrix[] nodes, Matrix world)
     {
         return part.IsSkinned ? world : nodes[part.Node] * world;
+    }
+
+    private ModelMaterial GetMaterial(PartBuffers buffers)
+    {
+        return Variant?.Materials[buffers.Index] ?? buffers.Part.Material;
+    }
+
+    // is asked in each frame, because glass can become solid in another version of the model
+    private bool IsBlended(PartBuffers buffers)
+    {
+        return GetMaterial(buffers).AlphaMode == AlphaMode.Blend;
     }
 
     private void SetSamplers()
@@ -280,7 +295,7 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["NormalMatrix"].SetValue(
             partWorld.Determinant() == 0 ? partWorld : Matrix.Transpose(Matrix.Invert(partWorld)));
         _effect.Parameters["Highlight"].SetValue(ReferenceEquals(part, options.Parts?.PointedPart) ? 1f : 0f);
-        SetMaterial(part.Material, options.HasTextures);
+        SetMaterial(GetMaterial(buffers), options.HasTextures);
         DrawTriangles(buffers);
     }
 

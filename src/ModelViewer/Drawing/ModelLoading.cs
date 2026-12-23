@@ -102,7 +102,7 @@ public sealed class ModelLoading : IDisposable
             throw new ModelLoadException($"Cannot read {Name}: {exception.Message}", exception);
         }
 
-        var images = scene.Parts.SelectMany(part => part.Material.Images).ToHashSet<object>(ReferenceEqualityComparer.Instance);
+        var images = scene.Materials.SelectMany(material => material.Images).ToHashSet<object>(ReferenceEqualityComparer.Instance);
         _imageCount = images.Count;
         _ = DecodeAsync(images.Cast<ModelImage>());
         return scene;

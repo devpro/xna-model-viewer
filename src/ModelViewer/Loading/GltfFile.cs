@@ -20,17 +20,23 @@ public sealed class GltfFile
     private readonly byte[] _binary;
     private readonly Dictionary<int, byte[]> _buffers = [];
     private readonly Dictionary<int, ModelImage> _images = [];
-    private readonly Lazy<List<int>> _materialOrder;
+    private readonly Lazy<(List<int> Materials, List<JsonElement> Primitives)> _used;
+    private readonly Dictionary<int, int> _addedMaterials = [];
 
     private GltfFile(string folder, JsonElement root, byte[] binary)
     {
         _folder = folder;
         _binary = binary;
         Root = root;
-        _materialOrder = new Lazy<List<int>>(ListMaterials);
+        _used = new Lazy<(List<int> Materials, List<JsonElement> Primitives)>(ListUsed);
     }
 
     public JsonElement Root { get; }
+
+    /// <summary>
+    /// Gets the groups of triangles in the order of the meshes of Assimp.
+    /// </summary>
+    public IReadOnlyList<JsonElement> Primitives => _used.Value.Primitives;
 
     /// <summary>
     /// Opens a file that has one of these words, or gives nothing.
@@ -68,11 +74,19 @@ public sealed class GltfFile
     }
 
     /// <summary>
-    /// Gives the place of a material in the list of Assimp, or -1 when no part uses it.
+    /// Gives the place of a material in the list of the importer, or -1 when nothing uses it.
     /// </summary>
     public int FindMaterial(int index)
     {
-        return _materialOrder.Value.IndexOf(index);
+        return _addedMaterials.TryGetValue(index, out var place) ? place : _used.Value.Materials.IndexOf(index);
+    }
+
+    /// <summary>
+    /// Tells where the importer put a material that Assimp left out.
+    /// </summary>
+    public void AddMaterial(int index, int place)
+    {
+        _addedMaterials[index] = place;
     }
 
     /// <summary>
@@ -114,7 +128,14 @@ public sealed class GltfFile
             return null;
         }
 
-        var index = number.GetInt32();
+        return ReadImage(number.GetInt32(), readFile);
+    }
+
+    /// <summary>
+    /// Reads an image by its number in the file.
+    /// </summary>
+    public ModelImage? ReadImage(int index, Func<string, ModelImage?> readFile)
+    {
         var image = Root.GetProperty("images")[index];
         if (Find(image, "uri")?.GetString() is { } uri && !uri.StartsWith("data:", StringComparison.Ordinal))
         {
@@ -232,18 +253,21 @@ public sealed class GltfFile
     }
 
     /// <summary>
-    /// Lists the materials in the order of Assimp, which reads each one when a part first uses it: the children of a node, then the node.
+    /// Lists the materials and the groups of triangles in the order of Assimp.
+    /// It reads each one when a node first uses it: the children of a node, then the node.
     /// </summary>
-    private List<int> ListMaterials()
+    private (List<int> Materials, List<JsonElement> Primitives) ListUsed()
     {
         var order = new List<int>();
+        var primitives = new List<JsonElement>();
+        var meshes = new HashSet<int>();
         var visited = new HashSet<int>();
         foreach (var node in Root.GetProperty("scenes")[Find(Root, "scene")?.GetInt32() ?? 0].GetProperty("nodes").EnumerateArray())
         {
             Visit(node.GetInt32());
         }
 
-        return order;
+        return (order, primitives);
 
         void Visit(int index)
         {
@@ -259,13 +283,14 @@ public sealed class GltfFile
                 Visit(child.GetInt32());
             }
 
-            if (Find(node, "mesh") is not { } mesh)
+            if (Find(node, "mesh") is not { } mesh || !meshes.Add(mesh.GetInt32()))
             {
                 return;
             }
 
             foreach (var part in Root.GetProperty("meshes")[mesh.GetInt32()].GetProperty("primitives").EnumerateArray())
             {
+                primitives.Add(part);
                 if (Find(part, "material")?.GetInt32() is { } material && !order.Contains(material))
                 {
                     order.Add(material);

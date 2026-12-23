@@ -177,6 +177,17 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
+    public void Load_KeepsGlassThatIsCutOut()
+    {
+        var material = LoadGltf("""
+            "alphaMode": "MASK", "extensions": { "KHR_materials_transmission": { "transmissionFactor": 1 } }
+            """);
+
+        material.AlphaMode.Should().Be(AlphaMode.Cutout);
+        material.Opacity.Should().BeGreaterThan(material.AlphaCutoff, "the whole glass would be cut");
+    }
+
+    [Fact]
     public void Load_ShowsGlassAsTransparent()
     {
         var material = LoadGltf("\"extensions\": { \"KHR_materials_transmission\": { \"transmissionFactor\": 1 } }");
