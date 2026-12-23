@@ -91,6 +91,27 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsTheVarnish()
+    {
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
+        _folder.Write("relief.png");
+
+        var material = LoadGltf("""
+            "extensions": { "KHR_materials_clearcoat": {
+              "clearcoatFactor": 0.75, "clearcoatTexture": { "index": 0 },
+              "clearcoatRoughnessFactor": 0.25, "clearcoatRoughnessTexture": { "index": 1, "texCoord": 1 },
+              "clearcoatNormalTexture": { "index": 2, "scale": 0.5 } } }
+            """);
+
+        (material.Coat, material.CoatRoughness, material.CoatNormalScale).Should().Be((0.75f, 0.25f, 0.5f));
+        new[] { material.CoatMap, material.CoatRoughMap, material.CoatNormalMap }.Select(image => Path.GetFileName(image!.Name))
+            .Should().Equal("color.png", "surface.png", "relief.png");
+        material.GetPlacement(MaterialMap.CoatRough).IsSecond.Should().BeTrue();
+        LoadGltf("\"name\": \"plain\"").Coat.Should().Be(0);
+    }
+
+    [Fact]
     public void Load_ShowsGlassAsTransparent()
     {
         var material = LoadGltf("\"extensions\": { \"KHR_materials_transmission\": { \"transmissionFactor\": 1 } }");

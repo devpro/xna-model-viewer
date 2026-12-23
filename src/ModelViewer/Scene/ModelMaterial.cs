@@ -29,7 +29,10 @@ public enum MaterialMap
     Normal,
     Occlusion,
     Emissive,
-    Opacity
+    Opacity,
+    Coat,
+    CoatRough,
+    CoatNormal
 }
 
 /// <summary>
@@ -81,6 +84,15 @@ public sealed record ModelMaterial(string Name)
     public float OcclusionStrength { get; init; } = 1;
 
     /// <summary>
+    /// Gets how much of the surface has a layer of varnish, as the paint of a car. It has its own roughness, and its own normals.
+    /// </summary>
+    public float Coat { get; init; }
+
+    public float CoatRoughness { get; init; }
+
+    public float CoatNormalScale { get; init; } = 1;
+
+    /// <summary>
     /// Gets if the surface shows its color without any light.
     /// </summary>
     public bool IsUnlit { get; init; }
@@ -110,11 +122,24 @@ public sealed record ModelMaterial(string Name)
 
     public ModelImage? OpacityMap { get; init; }
 
+    /// <summary>
+    /// Gets the image whose red channel tells where the varnish is.
+    /// </summary>
+    public ModelImage? CoatMap { get; init; }
+
+    /// <summary>
+    /// Gets the image whose green channel tells where the varnish is rough.
+    /// </summary>
+    public ModelImage? CoatRoughMap { get; init; }
+
+    public ModelImage? CoatNormalMap { get; init; }
+
     public MapPlacement GetPlacement(MaterialMap map)
     {
         return Placements.GetValueOrDefault(map, MapPlacement.Default);
     }
 
     public IEnumerable<ModelImage> Images =>
-        new[] { BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap }.OfType<ModelImage>().Distinct();
+        new[] { BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap }
+            .OfType<ModelImage>().Distinct();
 }

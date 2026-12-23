@@ -32,6 +32,10 @@ float Metallic;
 float Roughness;
 float NormalScale;
 float OcclusionStrength;
+// is how much varnish covers the surface, then how rough it is
+float Coat;
+float CoatRoughness;
+float CoatNormalScale;
 // hides a pixel under this alpha, or no pixel at all when it is negative
 float AlphaCutoff;
 // is 1 to show the color without any light
@@ -59,6 +63,12 @@ float4 EmissiveTurn;
 float3 EmissiveMove;
 float4 OpacityTurn;
 float3 OpacityMove;
+float4 CoatTurn;
+float3 CoatMove;
+float4 CoatRoughTurn;
+float3 CoatRoughMove;
+float4 CoatNormalTurn;
+float3 CoatNormalMove;
 
 Texture2D BaseMap;
 Texture2D MetalMap;
@@ -67,6 +77,9 @@ Texture2D NormalMap;
 Texture2D OcclusionMap;
 Texture2D EmissiveMap;
 Texture2D OpacityMap;
+Texture2D CoatMap;
+Texture2D CoatRoughMap;
+Texture2D CoatNormalMap;
 Texture2D ShadowMap;
 Texture2D ReflectionPhoto;
 // is the light that comes from each side, made from the photo
@@ -79,6 +92,9 @@ sampler2D NormalSampler = sampler_state { Texture = <NormalMap>; };
 sampler2D OcclusionSampler = sampler_state { Texture = <OcclusionMap>; };
 sampler2D EmissiveSampler = sampler_state { Texture = <EmissiveMap>; };
 sampler2D OpacitySampler = sampler_state { Texture = <OpacityMap>; };
+sampler2D CoatSampler = sampler_state { Texture = <CoatMap>; };
+sampler2D CoatRoughSampler = sampler_state { Texture = <CoatRoughMap>; };
+sampler2D CoatNormalSampler = sampler_state { Texture = <CoatNormalMap>; };
 sampler2D ShadowSampler = sampler_state
 {
     Texture = <ShadowMap>;
@@ -144,10 +160,10 @@ float3 ToScreen(float3 color)
 // Bends the normal with the normal map, which fakes small relief without any triangle.
 // The map is written along the axes of the image. They are found from how the position and the coordinates
 // change between two pixels, so that a model needs no tangents in its file.
-float3 BendNormal(float3 normal, float3 position, float2 uv)
+float3 BendNormal(float3 normal, float3 position, float2 uv, float3 image, float strength)
 {
-    float3 detail = tex2D(NormalSampler, uv).xyz * 2 - 1;
-    detail.xy *= NormalScale;
+    float3 detail = image * 2 - 1;
+    detail.xy *= strength;
 
     float3 positionX = ddx(position);
     float3 positionY = ddy(position);
@@ -241,6 +257,14 @@ float3 AddLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 
     return (diffuse * (1 - fresnel) / PI + fresnel * distribution * shadow) * lampColor * normalLamp;
 }
 
+// Adds the three lamps: the main one, which casts the shadows, then two weak ones on the sides.
+float3 LightAll(float3 normal, float3 eye, float3 diffuse, float3 mirror, float roughness, float keyLight)
+{
+    return AddLamp(KeyLamp, float3(3.6, 3.4, 3.1) * keyLight, normal, eye, diffuse, mirror, roughness)
+           + AddLamp(float3(0.72, 0.34, 0.60), float3(0.9, 1.0, 1.2), normal, eye, diffuse, mirror, roughness)
+           + AddLamp(float3(0.45, 0.45, -0.77), float3(1.3, 1.4, 1.6), normal, eye, diffuse, mirror, roughness);
+}
+
 // Reflects the environment, with the approximation of Brian Karis instead of a precomputed table.
 float3 ReflectEnvironment(float3 mirror, float roughness, float normalEye)
 {
@@ -305,6 +329,20 @@ float2 PlaceMap(float4 uv, float4 turn, float3 move)
     return float2(dot(place, turn.xy), dot(place, turn.zw)) + move.xy;
 }
 
+// Puts a layer of varnish over a surface, as on the paint of a car.
+// It reflects 4 % in white, and more at a low angle. What it reflects does not reach the surface under it.
+float3 AddCoat(float3 under, float4 uv, float3 normal, float3 eye, float keyLight, float occlusion)
+{
+    float coat = saturate(Coat * tex2D(CoatSampler, PlaceMap(uv, CoatTurn, CoatMove)).r);
+    float roughness = clamp(CoatRoughness * tex2D(CoatRoughSampler, PlaceMap(uv, CoatRoughTurn, CoatRoughMove)).g, 0.045, 1);
+    float3 mirror = float3(0.04, 0.04, 0.04);
+    float normalEye = saturate(dot(normal, eye));
+    float3 light = LightAll(normal, eye, float3(0, 0, 0), mirror, roughness, keyLight);
+    light += ReflectEnvironment(mirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
+    float lost = 0.04 + 0.96 * pow(1 - normalEye, 5);
+    return under * (1 - coat * lost) + light * coat;
+}
+
 float4 ShadePixel(PixelInput input) : COLOR0
 {
     // 1. what is the surface here?
@@ -321,7 +359,11 @@ float4 ShadePixel(PixelInput input) : COLOR0
     float3 eye = normalize(EyePosition - input.WorldPosition);
     float3 normal = FaceEye(normalize(input.Normal), input.WorldPosition, eye);
     float keyLight = GetLight(input.WorldPosition, normal);
-    normal = BendNormal(normal, input.WorldPosition, PlaceMap(input.Uv, NormalTurn, NormalMove));
+    // follows the smooth surface, because varnish fills the relief under it
+    float2 coatUv = PlaceMap(input.Uv, CoatNormalTurn, CoatNormalMove);
+    float3 coatNormal = BendNormal(normal, input.WorldPosition, coatUv, tex2D(CoatNormalSampler, coatUv).xyz, CoatNormalScale);
+    float2 normalUv = PlaceMap(input.Uv, NormalTurn, NormalMove);
+    normal = BendNormal(normal, input.WorldPosition, normalUv, tex2D(NormalSampler, normalUv).xyz, NormalScale);
 
     // metal reflects with its color and scatters nothing, the rest reflects 4 % in white and scatters its color
     float3 diffuse = base * (1 - metallic);
@@ -329,12 +371,11 @@ float4 ShadePixel(PixelInput input) : COLOR0
 
     // 2. and 3. what light does it get, and how much reaches the eye?
     float normalEye = saturate(dot(normal, eye));
-    float3 light = AddLamp(KeyLamp, float3(3.6, 3.4, 3.1) * keyLight, normal, eye, diffuse, mirror, roughness);
-    light += AddLamp(float3(0.72, 0.34, 0.60), float3(0.9, 1.0, 1.2), normal, eye, diffuse, mirror, roughness);
-    light += AddLamp(float3(0.45, 0.45, -0.77), float3(1.3, 1.4, 1.6), normal, eye, diffuse, mirror, roughness);
+    float3 light = LightAll(normal, eye, diffuse, mirror, roughness, keyLight);
     light += diffuse * GetAmbient(normal) * occlusion;
     light += ReflectEnvironment(mirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
     light += emissive;
+    light = AddCoat(light, input.Uv, coatNormal, eye, keyLight, occlusion);
 
     // 4. how to show it on a screen?
     float3 color = Unlit > 0.5 ? ToScreen(base * Light) : ToScreen(MapTone(light * Light));

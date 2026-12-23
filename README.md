@@ -86,7 +86,8 @@ Images are read in PNG, JPEG, TGA, BMP, PSD, GIF and DDS.
 Metal and other shiny surfaces reflect the photo of a room, [Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall) by Sergej Majboroda (CC0).
 The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
+The varnish of a car (clear coat) is a second shiny layer over the paint.
 Glass is drawn as a thin veil: it does not bend the light.
 
-These parts of a model are not shown yet: DDS images in BC6H or BC7, animated textures, and the extra layers of glTF such as clearcoat and sheen.
+These parts of a model are not shown yet: DDS images in BC6H or BC7, animated textures, and the extra layers of glTF such as sheen.
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

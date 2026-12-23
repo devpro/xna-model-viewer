@@ -25,7 +25,7 @@ public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialC
 /// </summary>
 public sealed class ModelRenderer : IDisposable
 {
-    private const int MapCount = 7;
+    private const int MapCount = 10;
 
     // is written in the shader too
     private const int ShadowMapSize = 1024;
@@ -285,6 +285,9 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["Metallic"].SetValue(material.Metallic);
         _effect.Parameters["Roughness"].SetValue(material.Roughness);
         _effect.Parameters["NormalScale"].SetValue(material.NormalScale);
+        _effect.Parameters["Coat"].SetValue(material.Coat);
+        _effect.Parameters["CoatRoughness"].SetValue(material.CoatRoughness);
+        _effect.Parameters["CoatNormalScale"].SetValue(material.CoatNormalScale);
         _effect.Parameters["OcclusionStrength"].SetValue(material.OcclusionStrength);
         _effect.Parameters["AlphaCutoff"].SetValue(isCutout ? material.AlphaCutoff : -1);
         _effect.Parameters["Unlit"].SetValue(material.IsUnlit ? 1f : 0f);
@@ -295,6 +298,9 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.Occlusion, material.OcclusionMap, _white);
         SetMap(MaterialMap.Emissive, material.EmissiveMap, _white);
         SetMap(MaterialMap.Opacity, material.OpacityMap, _white);
+        SetMap(MaterialMap.Coat, material.CoatMap, _white);
+        SetMap(MaterialMap.CoatRough, material.CoatRoughMap, _white);
+        SetMap(MaterialMap.CoatNormal, material.CoatNormalMap, _flat);
 
         void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback)
         {

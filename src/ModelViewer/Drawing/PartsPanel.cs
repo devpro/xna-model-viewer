@@ -129,6 +129,11 @@ public sealed class PartsPanel
         }
 
         yield return $"Metal {Measure(material.Metallic, material.MetalMap)}, rough {Measure(material.Roughness, material.RoughMap)}";
+        if (material.Coat > 0)
+        {
+            yield return $"Varnish {Measure(material.Coat, material.CoatMap)}, rough {Measure(material.CoatRoughness, material.CoatRoughMap)}";
+        }
+
         if (part.Morphs.Count > 0)
         {
             yield return $"Shapes: {string.Join(", ", part.Morphs.Select(morph => morph.Name))}";

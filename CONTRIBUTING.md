@@ -67,7 +67,7 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 ## Roadmap
 
 1. Change the other shapes of a face by hand, for a model that has them without an animation.
-2. Draw the extra layers of glTF, first the clear coat of a car.
+2. Draw the other extra layers of glTF, first the sheen of velvet.
 
 ## Inspirations
 

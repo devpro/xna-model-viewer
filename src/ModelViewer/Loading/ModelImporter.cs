@@ -34,6 +34,11 @@ public sealed class ModelImporter
     // is the number of a material without light in Assimp
     private const int UnlitShading = 9;
 
+    // are the places of the three images of the varnish, which Assimp puts under one type
+    private const int CoatSlot = 0;
+    private const int CoatRoughSlot = 1;
+    private const int CoatNormalSlot = 2;
+
     private const float Gamma = 2.2f;
 
     // keeps a part of the color of glass, which is drawn as a thin veil and does not bend the light
@@ -281,8 +286,17 @@ public sealed class ModelImporter
                 [MaterialMap.Normal] = ReadPlacement(material, TextureType.Normals, TextureType.NormalCamera),
                 [MaterialMap.Occlusion] = ReadPlacement(material, TextureType.Lightmap),
                 [MaterialMap.Emissive] = ReadPlacement(material, TextureType.Emissive, TextureType.EmissionColor),
-                [MaterialMap.Opacity] = ReadPlacement(material, TextureType.Opacity)
+                [MaterialMap.Opacity] = ReadPlacement(material, TextureType.Opacity),
+                [MaterialMap.Coat] = ReadPlacement(material, FindCoatSlot(material, CoatSlot)),
+                [MaterialMap.CoatRough] = ReadPlacement(material, FindCoatSlot(material, CoatRoughSlot)),
+                [MaterialMap.CoatNormal] = ReadPlacement(material, FindCoatSlot(material, CoatNormalSlot))
             },
+            Coat = ReadFloat(material, "$mat.clearcoat.factor", 0),
+            CoatRoughness = ReadFloat(material, "$mat.clearcoat.roughnessFactor", 0),
+            CoatNormalScale = ReadFloat(material, "$tex.scale", 1, TextureType.Clearcoat, CoatNormalSlot),
+            CoatMap = ReadCoatMap(material, CoatSlot),
+            CoatRoughMap = ReadCoatMap(material, CoatRoughSlot),
+            CoatNormalMap = ReadCoatMap(material, CoatNormalSlot),
             IsUnlit = ReadShading(material) == UnlitShading,
             BaseMap = baseMap,
             MetalMap = metalMap,
@@ -296,9 +310,9 @@ public sealed class ModelImporter
         };
     }
 
-    private static float ReadFloat(Material material, string name, float fallback, TextureType type = TextureType.None)
+    private static float ReadFloat(Material material, string name, float fallback, TextureType type = TextureType.None, int slot = 0)
     {
-        return material.GetProperty(Material.CreateFullyQualifiedName(name, type, 0)) is { } property ? property.GetFloatValue() : fallback;
+        return material.GetProperty(Material.CreateFullyQualifiedName(name, type, slot)) is { } property ? property.GetFloatValue() : fallback;
     }
 
     private static float ReadTransmission(Material material)
@@ -319,6 +333,11 @@ public sealed class ModelImporter
         return null;
     }
 
+    private static TextureSlot? FindCoatSlot(Material material, int index)
+    {
+        return material.GetMaterialTexture(TextureType.Clearcoat, index, out var slot) && !string.IsNullOrWhiteSpace(slot.FilePath) ? slot : null;
+    }
+
     private static bool HasMap(Material material, params ReadOnlySpan<TextureType> types)
     {
         return FindSlot(material, types) is not null;
@@ -326,7 +345,12 @@ public sealed class ModelImporter
 
     private MapPlacement ReadPlacement(Material material, params ReadOnlySpan<TextureType> types)
     {
-        if (FindSlot(material, types) is not { } slot)
+        return ReadPlacement(material, FindSlot(material, types));
+    }
+
+    private MapPlacement ReadPlacement(Material material, TextureSlot? found)
+    {
+        if (found is not { } slot)
         {
             return MapPlacement.Default;
         }
@@ -400,6 +424,11 @@ public sealed class ModelImporter
     private ModelImage? ReadMap(Material material, bool isColor, params ReadOnlySpan<TextureType> types)
     {
         return FindSlot(material, types) is { } slot ? ReadImage(slot.FilePath, isColor) : null;
+    }
+
+    private ModelImage? ReadCoatMap(Material material, int index)
+    {
+        return FindCoatSlot(material, index) is { } slot ? ReadImage(slot.FilePath, isColor: false) : null;
     }
 
     private ModelImage? ReadImage(string path, bool isColor)
