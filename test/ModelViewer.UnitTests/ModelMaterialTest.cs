@@ -188,12 +188,39 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
-    public void Load_ShowsGlassAsTransparent()
+    public void Load_ReadsGlass()
     {
-        var material = LoadGltf("\"extensions\": { \"KHR_materials_transmission\": { \"transmissionFactor\": 1 } }");
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
 
-        material.AlphaMode.Should().Be(AlphaMode.Blend);
-        material.Opacity.Should().BeInRange(0.1f, 0.5f);
+        var material = LoadGltf("""
+            "extensions": {
+              "KHR_materials_transmission": { "transmissionFactor": 0.75, "transmissionTexture": { "index": 0 } },
+              "KHR_materials_volume": { "thicknessFactor": 2, "thicknessTexture": { "index": 1 }, "attenuationDistance": 0.5, "attenuationColor": [1, 0.5, 0] },
+              "KHR_materials_ior": { "ior": 1.25 }, "KHR_materials_dispersion": { "dispersion": 3 }
+            }
+            """);
+
+        (material.Transmission, material.Thickness, material.Ior, material.Dispersion).Should().Be((0.75f, 2, 1.25f, 3));
+        new[] { material.TransmissionMap, material.ThicknessMap }.Select(image => Path.GetFileName(image!.Name)).Should().Equal("color.png", "surface.png");
+        // keeps half of the green after half a unit, and nearly no blue
+        material.Absorption.X.Should().Be(0);
+        MathF.Exp(-material.Absorption.Y * 0.5f).Should().BeApproximately(0.5f, 0.001f);
+        material.Absorption.Z.Should().BePositive().And.BeLessThan(100);
+        LoadGltf("\"name\": \"plain\"").Should().Match<ModelMaterial>(plain => plain.Transmission == 0 && plain.Ior == 1.5f && plain.Absorption == Vector3.Zero);
+    }
+
+    [Fact]
+    public void Load_ReadsABrushedMetal()
+    {
+        _folder.Write("surface.png");
+
+        var material = LoadGltf("""
+            "extensions": { "KHR_materials_anisotropy": { "anisotropyStrength": 0.5, "anisotropyRotation": 1.5, "anisotropyTexture": { "index": 1 } } }
+            """);
+
+        (material.Anisotropy, material.AnisotropyRotation).Should().Be((0.5f, 1.5f));
+        Path.GetFileName(material.AnisotropyMap!.Name).Should().Be("surface.png");
     }
 
     [Fact]
@@ -246,7 +273,8 @@ public sealed class ModelMaterialTest : IDisposable
         var path = _folder.Write("model.gltf", $$"""
             {
               "asset": { "version": "2.0" },
-              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_texture_transform"],
+              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_materials_volume", "KHR_materials_ior", "KHR_materials_dispersion",
+                "KHR_materials_anisotropy", "KHR_texture_transform"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],

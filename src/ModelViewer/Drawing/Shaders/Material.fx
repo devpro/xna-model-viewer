@@ -44,6 +44,26 @@ float Film;
 float FilmIor;
 float ThinnestFilm;
 float ThickestFilm;
+// is how much the surface bends the light, which also tells how much it reflects
+float Ior;
+// is how much light goes through the surface, how far it goes inside, then what each unit of the way takes from it
+float Transmission;
+float Thickness;
+float3 Absorption;
+// is how much more the glass bends the blue than the red, as a prism does
+float Dispersion;
+// is how much the surface is brushed, then the direction of the lines
+float Anisotropy;
+float2 AnisotropyDirection;
+// place a point of the world on the window: to the right, to the top, then how far it is
+// are three columns of a matrix, because a whole one with an unused column would shift all the settings that follow it in OpenGL
+float4 PictureRight;
+float4 PictureTop;
+float4 PictureDepth;
+// is the view of the model in the window: its corner and its size
+float4 PictureArea;
+// is how many times the picture is divided by two for the roughest glass
+float PictureLevels;
 // hides a pixel under this alpha, or no pixel at all when it is negative
 float AlphaCutoff;
 // is 1 to show the color without any light
@@ -85,6 +105,12 @@ float4 FilmTurn;
 float3 FilmMove;
 float4 FilmThicknessTurn;
 float3 FilmThicknessMove;
+float4 TransmissionTurn;
+float3 TransmissionMove;
+float4 ThicknessTurn;
+float3 ThicknessMove;
+float4 AnisotropyTurn;
+float3 AnisotropyMove;
 
 Texture2D BaseMap;
 Texture2D MetalMap;
@@ -100,6 +126,10 @@ Texture2D SheenColorMap;
 Texture2D SheenRoughMap;
 Texture2D FilmMap;
 Texture2D FilmThicknessMap;
+Texture2D TransmissionMap;
+Texture2D ThicknessMap;
+// is the model without its glass, which the glass shows through
+Texture2D Picture;
 Texture2D ShadowMap;
 Texture2D ReflectionPhoto;
 // is the light that comes from each side, made from the photo
@@ -118,8 +148,21 @@ sampler2D CoatNormalSampler = sampler_state { Texture = <CoatNormalMap>; };
 sampler2D SheenColorSampler = sampler_state { Texture = <SheenColorMap>; };
 sampler2D SheenRoughSampler = sampler_state { Texture = <SheenRoughMap>; };
 // takes the last places: a pixel shader has 16 of them
+// hence glass has no fibers, and the direction of a brushed metal takes the place of the opacity
 sampler2D FilmSampler = sampler_state { Texture = <FilmMap>; };
 sampler2D FilmThicknessSampler = sampler_state { Texture = <FilmThicknessMap>; };
+sampler2D TransmissionSampler = sampler_state { Texture = <TransmissionMap>; };
+sampler2D ThicknessSampler = sampler_state { Texture = <ThicknessMap>; };
+sampler2D PictureSampler = sampler_state
+{
+    Texture = <Picture>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+
 sampler2D ShadowSampler = sampler_state
 {
     Texture = <ShadowMap>;
@@ -182,14 +225,10 @@ float3 ToScreen(float3 color)
     return pow(saturate(color), 1 / 2.2);
 }
 
-// Bends the normal with the normal map, which fakes small relief without any triangle.
-// The map is written along the axes of the image. They are found from how the position and the coordinates
-// change between two pixels, so that a model needs no tangents in its file.
-float3 BendNormal(float3 normal, float3 position, float2 uv, float3 image, float strength)
+// Finds the axes of an image on a surface: to its right, then to its top.
+// They come from how the position and the coordinates change between two pixels, so that a model needs no tangents in its file.
+void GetAxes(float3 normal, float3 position, float2 uv, out float3 right, out float3 top)
 {
-    float3 detail = image * 2 - 1;
-    detail.xy *= strength;
-
     float3 positionX = ddx(position);
     float3 positionY = ddy(position);
     float2 uvX = ddx(uv);
@@ -203,7 +242,20 @@ float3 BendNormal(float3 normal, float3 position, float2 uv, float3 image, float
     float3 bitangent = -(acrossY * uvX.y + acrossX * uvY.y) * side;
     float size = max(dot(tangent, tangent), dot(bitangent, bitangent));
     float scale = size > 0 ? 1 / sqrt(size) : 0;
-    return normalize(tangent * scale * detail.x + bitangent * scale * detail.y + normal * detail.z);
+    right = tangent * scale;
+    top = bitangent * scale;
+}
+
+// Bends the normal with the normal map, which fakes small relief without any triangle.
+float3 BendNormal(float3 normal, float3 position, float2 uv, float3 image, float strength)
+{
+    float3 detail = image * 2 - 1;
+    detail.xy *= strength;
+
+    float3 right;
+    float3 top;
+    GetAxes(normal, position, uv, right, top);
+    return normalize(right * detail.x + top * detail.y + normal * detail.z);
 }
 
 // Turns a normal to the eye, because old models have faces in both directions and thin parts are seen from behind.
@@ -296,6 +348,26 @@ float3 LightAll(float3 normal, float3 eye, float3 diffuse, float3 mirror, float 
            + AddLamp(BackLamp, BackLampColor, normal, eye, diffuse, mirror, roughness);
 }
 
+// Adds one lamp on a brushed surface, whose tiny lines stretch the highlight across them.
+// Does the same as AddLamp, with a roughness along the lines and another one across them.
+float3 AddBrushedLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 diffuse, float3 mirror, float3 along, float3 across, float2 alpha)
+{
+    float3 halfway = normalize(lamp + eye);
+    float normalLamp = saturate(dot(normal, lamp));
+    float normalEye = max(dot(normal, eye), 0.001);
+
+    float both = alpha.x * alpha.y;
+    float3 facing = float3(alpha.y * dot(along, halfway), alpha.x * dot(across, halfway), both * saturate(dot(normal, halfway)));
+    float spread = both / max(dot(facing, facing), 0.0000001);
+    float distribution = both * spread * spread / PI;
+    float lampSide = normalEye * length(float3(alpha.x * dot(along, lamp), alpha.y * dot(across, lamp), normalLamp));
+    float eyeSide = normalLamp * length(float3(alpha.x * dot(along, eye), alpha.y * dot(across, eye), normalEye));
+    float shadow = 0.5 / max(lampSide + eyeSide, 0.001);
+    float3 fresnel = mirror + (1 - mirror) * pow(1 - saturate(dot(eye, halfway)), 5);
+
+    return (diffuse * (1 - fresnel) / PI + fresnel * distribution * shadow) * lampColor * normalLamp;
+}
+
 // Reflects the environment, with the approximation of Brian Karis instead of a precomputed table.
 float3 ReflectEnvironment(float3 mirror, float roughness, float normalEye)
 {
@@ -358,6 +430,48 @@ float2 PlaceMap(float4 uv, float4 turn, float3 move)
 {
     float2 place = move.z > 0.5 ? uv.zw : uv.xy;
     return float2(dot(place, turn.xy), dot(place, turn.zw)) + move.xy;
+}
+
+// Gives the opacity of the separate image, whose place holds the direction of the lines on a brushed surface.
+float GetOpacity(float4 uv)
+{
+    float4 turn = Anisotropy > 0 ? AnisotropyTurn : OpacityTurn;
+    float3 move = Anisotropy > 0 ? AnisotropyMove : OpacityMove;
+    float opacity = tex2D(OpacitySampler, PlaceMap(uv, turn, move)).g;
+    return Anisotropy > 0 ? 1 : opacity;
+}
+
+// Reads the picture of what is behind the glass, at the place where the light comes out of it.
+// A rough glass reads a smaller copy of the picture, which is blurred.
+float3 ReadPicture(float3 position, float3 eye, float3 normal, float ior, float thickness, float roughness)
+{
+    float3 way = refract(-eye, normal, 1 / max(ior, 1));
+    float4 end = float4(position + way * thickness, 1);
+    float2 place = float2(dot(end, PictureRight), dot(end, PictureTop)) / max(dot(end, PictureDepth), 0.0001);
+    float2 view = saturate(place * float2(0.5, -0.5) + 0.5);
+    // bends the light less when the glass is close to air, so it also blurs less
+    float level = roughness * saturate(ior * 2 - 2) * PictureLevels;
+    float2 center = PictureArea.xy + view * PictureArea.zw;
+    // mixes four places, because the pixels of a small copy would show as squares
+    float2 apart = float2(ddx(center.x), ddy(center.y));
+    apart = min(abs(apart), 0.002) * exp2(level) * 0.5 * saturate(level);
+    float3 color = tex2Dbias(PictureSampler, float4(center + apart * float2(1, 0.4), 0, level)).rgb;
+    color += tex2Dbias(PictureSampler, float4(center + apart * float2(-0.4, 1), 0, level)).rgb;
+    color += tex2Dbias(PictureSampler, float4(center + apart * float2(-1, -0.4), 0, level)).rgb;
+    color += tex2Dbias(PictureSampler, float4(center + apart * float2(0.4, -1), 0, level)).rgb;
+    return ToLinear(color / 4);
+}
+
+// Gives what is seen through the glass: moved, blurred, and colored by the way inside.
+float3 LookThrough(float3 position, float3 eye, float3 normal, float thickness, float roughness)
+{
+    // bends each color by its own angle
+    float spread = (Ior - 1) * 0.025 * Dispersion;
+    float3 color;
+    color.r = ReadPicture(position, eye, normal, Ior - spread, thickness, roughness).r;
+    color.g = ReadPicture(position, eye, normal, Ior, thickness, roughness).g;
+    color.b = ReadPicture(position, eye, normal, Ior + spread, thickness, roughness).b;
+    return color * exp(-Absorption * thickness);
 }
 
 // Gives the color that waves of light make when a part of them goes a longer way than the others.
@@ -459,16 +573,19 @@ float3 AddCoat(float3 under, float4 uv, float3 normal, float3 eye, float keyLigh
     return under * (1 - coat * lost) + light * coat;
 }
 
-float4 ShadePixel(PixelInput input) : COLOR0
+// Shades both kinds of surface. The compiler removes what the other kind needs, because isGlass is written in the code.
+float4 Shade(PixelInput input, bool isGlass)
 {
     // 1. what is the surface here?
     float4 image = tex2D(BaseSampler, PlaceMap(input.Uv, BaseTurn, BaseMove));
-    float alpha = image.a * BaseColor.a * tex2D(OpacitySampler, PlaceMap(input.Uv, OpacityTurn, OpacityMove)).g;
+    float alpha = image.a * BaseColor.a * GetOpacity(input.Uv);
     clip(alpha - AlphaCutoff);
     float3 base = ToLinear(image.rgb) * ToLinear(input.Color.rgb) * BaseColor.rgb;
-    float metallic = saturate(tex2D(MetalSampler, PlaceMap(input.Uv, MetalTurn, MetalMove)).b * Metallic);
+    float4 surface = tex2D(RoughSampler, PlaceMap(input.Uv, RoughTurn, RoughMove));
+    // reads both in the same image for glass, which only glTF has
+    float metallic = saturate((isGlass ? surface.b : tex2D(MetalSampler, PlaceMap(input.Uv, MetalTurn, MetalMove)).b) * Metallic);
     // keeps a little roughness, because a perfect mirror would show a lamp as a single pixel
-    float roughness = clamp(tex2D(RoughSampler, PlaceMap(input.Uv, RoughTurn, RoughMove)).g * Roughness, 0.045, 1);
+    float roughness = clamp(surface.g * Roughness, 0.045, 1);
     float occlusion = lerp(1, tex2D(OcclusionSampler, PlaceMap(input.Uv, OcclusionTurn, OcclusionMove)).r, OcclusionStrength);
     float3 emissive = ToLinear(tex2D(EmissiveSampler, PlaceMap(input.Uv, EmissiveTurn, EmissiveMove)).rgb) * Emissive;
 
@@ -481,9 +598,9 @@ float4 ShadePixel(PixelInput input) : COLOR0
     float2 normalUv = PlaceMap(input.Uv, NormalTurn, NormalMove);
     normal = BendNormal(normal, input.WorldPosition, normalUv, tex2D(NormalSampler, normalUv).xyz, NormalScale);
 
-    // metal reflects with its color and scatters nothing, the rest reflects 4 % in white and scatters its color
+    // metal reflects with its color and scatters nothing, the rest reflects about 4 % in white and scatters its color
     float3 diffuse = base * (1 - metallic);
-    float3 mirror = lerp(float3(0.04, 0.04, 0.04), base, metallic);
+    float3 mirror = lerp(pow((Ior - 1) / (Ior + 1), 2).xxx, base, metallic);
 
     // 2. and 3. what light does it get, and how much reaches the eye?
     float normalEye = saturate(dot(normal, eye));
@@ -499,15 +616,67 @@ float4 ShadePixel(PixelInput input) : COLOR0
         diffuse *= 1 - film * max(filmMirror.r, max(filmMirror.g, filmMirror.b));
     }
 
-    float3 light = LightAll(normal, eye, diffuse, mirror, roughness, keyLight);
+    float3 reflected = ReflectEnvironment(mirror, roughness, normalEye);
+    float3 through = 0;
+    if (isGlass)
+    {
+        float transmission = saturate(Transmission * tex2D(TransmissionSampler, PlaceMap(input.Uv, TransmissionTurn, TransmissionMove)).r);
+        float depth = Thickness * tex2D(ThicknessSampler, PlaceMap(input.Uv, ThicknessTurn, ThicknessMove)).g;
+        float kept = 1 - saturate(max(reflected.r, max(reflected.g, reflected.b)));
+        through = diffuse * LookThrough(input.WorldPosition, eye, normal, depth, roughness) * transmission * kept;
+        diffuse *= 1 - transmission;
+    }
+
+    // finds the lines of a brushed surface along the image
+    float3 right;
+    float3 top;
+    GetAxes(normal, input.WorldPosition, input.Uv.xy, right, top);
+    float3 lines = tex2D(OpacitySampler, PlaceMap(input.Uv, AnisotropyTurn, AnisotropyMove)).rgb;
+    lines.xy = lines.xy * 2 - 1;
+    float2 heading = float2(lines.x * AnisotropyDirection.x - lines.y * AnisotropyDirection.y, lines.x * AnisotropyDirection.y + lines.y * AnisotropyDirection.x);
+    float3 along = right * heading.x + top * heading.y;
+    along -= normal * dot(normal, along);
+    float size = length(along);
+
+    float3 light;
+    float3 reflectionNormal = normal;
+    [branch]
+    // needs a direction, which a model without coordinates does not have
+    if (Anisotropy > 0 && size > 0.0001)
+    {
+        along /= size;
+        float3 across = cross(normal, along);
+        float strength = saturate(Anisotropy * lines.z);
+        float alphaAcross = roughness * roughness;
+        float2 spread = float2(lerp(alphaAcross, 1, strength * strength), alphaAcross);
+        light = AddBrushedLamp(KeyLamp, KeyLampColor * keyLight, normal, eye, diffuse, mirror, along, across, spread)
+                + AddBrushedLamp(SideLamp, SideLampColor, normal, eye, diffuse, mirror, along, across, spread)
+                + AddBrushedLamp(BackLamp, BackLampColor, normal, eye, diffuse, mirror, along, across, spread);
+        // stretches the reflection of the room, by turning the normal to the eye around the lines
+        float bend = 1 - strength * (1 - roughness);
+        bend *= bend;
+        float3 bent = cross(cross(across, eye), across);
+        reflectionNormal = normalize(lerp(bent, normal, bend * bend));
+    }
+    else
+    {
+        light = LightAll(normal, eye, diffuse, mirror, roughness, keyLight);
+    }
+
     light += diffuse * GetAmbient(normal) * occlusion;
-    light += ReflectEnvironment(mirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
-    light = AddSheen(light, input.Uv, normal, eye, keyLight, occlusion);
+    light += reflected * GetReflection(reflect(-eye, reflectionNormal), roughness) * occlusion;
+    if (!isGlass)
+    {
+        light = AddSheen(light, input.Uv, normal, eye, keyLight, occlusion);
+    }
+
     light += emissive;
     light = AddCoat(light, input.Uv, coatNormal, eye, keyLight, occlusion);
+    through *= 1 - saturate(Coat) * (0.04 + 0.96 * pow(1 - saturate(dot(coatNormal, eye)), 5));
 
     // 4. how to show it on a screen?
-    float3 color = Unlit > 0.5 ? ToScreen(base * Light) : ToScreen(MapTone(light * Light));
+    // adds the picture at the end, because its colors are already the ones of the screen
+    float3 color = Unlit > 0.5 ? ToScreen(base * Light) : ToScreen(MapTone(light * Light) + through);
 
     // shows one ingredient instead, to see what the maps hold
     // keeps its true hue, and only follows the strength of the light
@@ -522,6 +691,16 @@ float4 ShadePixel(PixelInput input) : COLOR0
     // mixes amber in, and follows the light, so that the mark never dazzles
     color = lerp(color, float3(1, 0.6, 0.15) * dim, Highlight * 0.5);
     return float4(color, alpha);
+}
+
+float4 ShadePixel(PixelInput input) : COLOR0
+{
+    return Shade(input, false);
+}
+
+float4 ShadeGlass(PixelInput input) : COLOR0
+{
+    return Shade(input, true);
 }
 
 // Draws the picture of the lamp: each pixel holds the distance of what the lamp sees first.
@@ -546,7 +725,7 @@ DepthPixel PlaceForLamp(VertexInput input)
 float4 StoreDepth(DepthPixel input) : COLOR0
 {
     // cuts the leaves out here too, or a plant would have the shadow of its cards
-    float alpha = tex2D(BaseSampler, PlaceMap(input.Uv, BaseTurn, BaseMove)).a * BaseColor.a * tex2D(OpacitySampler, PlaceMap(input.Uv, OpacityTurn, OpacityMove)).g;
+    float alpha = tex2D(BaseSampler, PlaceMap(input.Uv, BaseTurn, BaseMove)).a * BaseColor.a * GetOpacity(input.Uv);
     clip(alpha - AlphaCutoff);
     return float4(input.Depth, 0, 0, 1);
 }
@@ -580,6 +759,15 @@ technique Material
     {
         VertexShader = compile vs_3_0 PlaceVertex();
         PixelShader = compile ps_3_0 ShadePixel();
+    }
+}
+
+technique Glass
+{
+    pass Main
+    {
+        VertexShader = compile vs_3_0 PlaceVertex();
+        PixelShader = compile ps_3_0 ShadeGlass();
     }
 }
 

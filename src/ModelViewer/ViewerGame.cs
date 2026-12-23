@@ -185,9 +185,17 @@ public sealed class ViewerGame : Game
         {
             // comes first, because the graphics card forgets the window when it draws somewhere else
             _renderer?.DrawShadowMap(_nodes, _shapes, _world, _bounds, _parts);
+            if (_renderer?.HasGlass(_parts) == true)
+            {
+                _renderer.BeginPicture();
+                _backdrop.Draw(Ambience);
+                DrawModel(hasGlass: false);
+                _renderer.EndPicture();
+            }
+
             GraphicsDevice.Clear(Color.Black);
             _backdrop.Draw(Ambience);
-            DrawModel();
+            DrawModel(hasGlass: true);
             DrawHud();
         }
 
@@ -813,7 +821,7 @@ public sealed class ViewerGame : Game
             : new KeyboardState();
     }
 
-    private void DrawModel()
+    private void DrawModel(bool hasGlass)
     {
         if (_scene is null || _renderer is null)
         {
@@ -830,8 +838,8 @@ public sealed class ViewerGame : Game
             _lines.DrawGrid(_bounds, Ambience.Text, view, projection);
         }
 
-        _renderer.Draw(_nodes, _world, view, projection, new RenderOptions(_isWireframe, _hasTextures, _channel, Ambience.Light, _parts));
-        if (_hasBones)
+        _renderer.Draw(_nodes, _world, view, projection, new RenderOptions(_isWireframe, _hasTextures, _channel, Ambience.Light, _parts), hasGlass);
+        if (_hasBones && hasGlass)
         {
             _lines.DrawSkeleton(_scene, _nodes, _world, view, projection);
         }

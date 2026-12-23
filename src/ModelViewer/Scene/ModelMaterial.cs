@@ -36,7 +36,10 @@ public enum MaterialMap
     SheenColor,
     SheenRough,
     Film,
-    FilmThickness
+    FilmThickness,
+    Transmission,
+    Thickness,
+    Anisotropy
 }
 
 /// <summary>
@@ -133,6 +136,50 @@ public sealed record ModelMaterial(string Name)
     public float ThickestFilm { get; init; } = 400;
 
     /// <summary>
+    /// Gets how much the surface bends the light, from 1 for nothing. It also tells how much the surface reflects.
+    /// </summary>
+    public float Ior { get; init; } = 1.5f;
+
+    /// <summary>
+    /// Gets how much light goes through the surface, as through glass. Zero means that it is not glass.
+    /// </summary>
+    public float Transmission { get; init; }
+
+    /// <summary>
+    /// Gets how thick the glass is, in the units of the part. Without a thickness, it does not move what is behind it.
+    /// </summary>
+    public float Thickness { get; init; }
+
+    /// <summary>
+    /// Gets the color that white light has after it went through the glass for <see cref="GlassDistance"/>.
+    /// </summary>
+    public Vector3 GlassColor { get; init; } = Vector3.One;
+
+    public float GlassDistance { get; init; } = float.PositiveInfinity;
+
+    /// <summary>
+    /// Gets how much of each color the glass takes for each unit of the way inside.
+    /// </summary>
+    public Vector3 Absorption => GlassDistance > 0 && float.IsFinite(GlassDistance)
+        ? new Vector3(Absorb(GlassColor.X), Absorb(GlassColor.Y), Absorb(GlassColor.Z))
+        : Vector3.Zero;
+
+    /// <summary>
+    /// Gets how much more the glass bends the blue than the red, as a prism does.
+    /// </summary>
+    public float Dispersion { get; init; }
+
+    /// <summary>
+    /// Gets how much the surface is brushed, as the bottom of a pan. Its tiny lines stretch the highlights.
+    /// </summary>
+    public float Anisotropy { get; init; }
+
+    /// <summary>
+    /// Gets the angle of the lines on the image, counterclockwise.
+    /// </summary>
+    public float AnisotropyRotation { get; init; }
+
+    /// <summary>
     /// Gets if the surface shows its color without any light.
     /// </summary>
     public bool IsUnlit { get; init; }
@@ -191,6 +238,21 @@ public sealed record ModelMaterial(string Name)
     /// </summary>
     public ModelImage? FilmThicknessMap { get; init; }
 
+    /// <summary>
+    /// Gets the image whose red channel tells where the light goes through.
+    /// </summary>
+    public ModelImage? TransmissionMap { get; init; }
+
+    /// <summary>
+    /// Gets the image whose green channel tells where the glass is thick.
+    /// </summary>
+    public ModelImage? ThicknessMap { get; init; }
+
+    /// <summary>
+    /// Gets the image whose red and green channels hold the direction of the lines, and the blue one how deep they are.
+    /// </summary>
+    public ModelImage? AnisotropyMap { get; init; }
+
     public MapPlacement GetPlacement(MaterialMap map)
     {
         return Placements.GetValueOrDefault(map, MapPlacement.Default);
@@ -200,7 +262,13 @@ public sealed record ModelMaterial(string Name)
         new[]
             {
                 BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap, SheenColorMap, SheenRoughMap,
-                FilmMap, FilmThicknessMap
+                FilmMap, FilmThicknessMap, TransmissionMap, ThicknessMap, AnisotropyMap
             }
             .OfType<ModelImage>().Distinct();
+
+    private float Absorb(float color)
+    {
+        // stays away from black, whose logarithm has no end
+        return -MathF.Log(Math.Clamp(color, 0.0001f, 1)) / GlassDistance;
+    }
 }

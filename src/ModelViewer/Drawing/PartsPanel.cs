@@ -144,6 +144,16 @@ public sealed class PartsPanel
             yield return $"Fibers of a fabric, ruffled {Measure(material.SheenRoughness, material.SheenRoughMap)}";
         }
 
+        if (material.Transmission > 0)
+        {
+            yield return $"Glass {Measure(material.Transmission, material.TransmissionMap)}, bends the light by {material.Ior:G3}";
+        }
+
+        if (material.Anisotropy > 0)
+        {
+            yield return $"Brushed {Measure(material.Anisotropy, material.AnisotropyMap)}";
+        }
+
         if (material.Film > 0)
         {
             var thickness = material.FilmThicknessMap is null ? $"{material.ThickestFilm:F0}" : $"{material.ThinnestFilm:F0} to {material.ThickestFilm:F0}";

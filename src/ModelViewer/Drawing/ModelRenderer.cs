@@ -25,7 +25,11 @@ public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialC
 /// </summary>
 public sealed class ModelRenderer : IDisposable
 {
-    private const int MapCount = 14;
+    // is the number of images that a shader can read
+    private const int SamplerCount = 16;
+
+    // leaves out the smallest copies of the picture, which mix the model with the dark window around it and would turn a rough glass black
+    private const int UnusedLevels = 5;
 
     // is written in the shader too
     private const int ShadowMapSize = 1024;
@@ -46,6 +50,8 @@ public sealed class ModelRenderer : IDisposable
     private readonly Effect _effect;
     private readonly Texture2D _white;
     private readonly Texture2D _flat;
+    private readonly Texture2D _along;
+    private RenderTarget2D? _picture;
     private readonly ReflectionMap _reflections;
     private readonly SpriteBatch _spriteBatch;
     private readonly RenderTarget2D _shadowMap;
@@ -70,6 +76,8 @@ public sealed class ModelRenderer : IDisposable
         _white = CreatePixel(device, Color.White);
         // points straight out of the surface
         _flat = CreatePixel(device, new Color(128, 128, 255));
+        // goes to the right of the image
+        _along = CreatePixel(device, new Color(255, 128, 255));
     }
 
     public ModelScene Scene { get; }
@@ -136,24 +144,18 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["ShadowMatrix"].SetValue(shadowMatrix);
         _effect.Parameters["ShadowTexel"].SetValue(radius * 2 / ShadowMapSize);
 
-        // frees the picture, because a texture cannot be read while it is drawn
-        for (var i = 0; i < MapCount + 2; i++)
-        {
-            _device.Textures[i] = null;
-        }
-
+        FreeTextures();
         _device.SetRenderTarget(_shadowMap);
         _device.Clear(Color.White);
         _device.RasterizerState = _solid;
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
-        SetSamplers();
-        _effect.CurrentTechnique = _effect.Techniques["ShadowMap"];
+        UseTechnique("ShadowMap");
         foreach (var part in _parts.Where(part => parts?.IsVisible(part.Part) ?? true))
         {
             part.Update(nodes, shapes[part.Index]);
             // lets the light through glass
-            if (!IsBlended(part))
+            if (!IsBlended(part) && !IsGlass(part))
             {
                 _effect.Parameters["WorldViewProjection"].SetValue(GetWorld(part.Part, nodes, world) * shadowMatrix);
                 SetMaterial(GetMaterial(part), hasTextures: true);
@@ -167,7 +169,7 @@ public sealed class ModelRenderer : IDisposable
     public void DrawGround(BoundingBox bounds, Color color, Matrix viewProjection)
     {
         var center = (bounds.Min + bounds.Max) / 2;
-        _effect.CurrentTechnique = _effect.Techniques["Ground"];
+        UseTechnique("Ground");
         _effect.Parameters["GroundCenter"].SetValue(new Vector3(center.X, bounds.Min.Y, center.Z));
         _effect.Parameters["GroundRadius"].SetValue(MathF.Max(Vector3.Distance(bounds.Min, bounds.Max) / 2, 1e-4f) * GroundSize);
         _effect.Parameters["GroundColor"].SetValue(color.ToVector3());
@@ -176,7 +178,6 @@ public sealed class ModelRenderer : IDisposable
         _device.RasterizerState = _solid;
         _device.DepthStencilState = DepthStencilState.None;
         _device.BlendState = BlendState.NonPremultiplied;
-        SetSamplers();
         foreach (var pass in _effect.CurrentTechnique.Passes)
         {
             pass.Apply();
@@ -184,31 +185,81 @@ public sealed class ModelRenderer : IDisposable
         }
     }
 
-    public void Draw(Matrix[] nodes, Matrix world, Matrix view, Matrix projection, RenderOptions options)
+    /// <summary>
+    /// Tells if a visible part is made of glass, which needs a picture of the rest first.
+    /// </summary>
+    public bool HasGlass(PartsPanel? parts)
+    {
+        return _parts.Exists(part => IsGlass(part) && (parts?.IsVisible(part.Part) ?? true));
+    }
+
+    /// <summary>
+    /// Sends the next draws to the picture that the glass shows through, until <see cref="EndPicture"/>.
+    /// </summary>
+    public void BeginPicture()
+    {
+        var window = _device.PresentationParameters;
+        if (_picture is null || _picture.Width != window.BackBufferWidth || _picture.Height != window.BackBufferHeight)
+        {
+            _picture?.Dispose();
+            // has smaller copies too, which a rough glass reads
+            _picture = new RenderTarget2D(_device, window.BackBufferWidth, window.BackBufferHeight, true, SurfaceFormat.Color, DepthFormat.Depth24);
+        }
+
+        FreeTextures();
+        _device.SetRenderTarget(_picture);
+        _device.Clear(Color.Black);
+    }
+
+    public void EndPicture()
+    {
+        _device.SetRenderTarget(null);
+    }
+
+    /// <summary>
+    /// Draws the model, or only what is seen through its glass.
+    /// </summary>
+    public void Draw(Matrix[] nodes, Matrix world, Matrix view, Matrix projection, RenderOptions options, bool hasGlass = true)
     {
         var eye = Matrix.Invert(view).Translation;
         _device.RasterizerState = options.IsWireframe ? _wireframe : _solid;
-        SetSamplers();
-        _effect.CurrentTechnique = _effect.Techniques["Material"];
         _effect.Parameters["ShadowMap"].SetValue(_shadowMap);
         _effect.Parameters["ReflectionPhoto"].SetValue(_reflections.Texture);
         _effect.Parameters["Ambient"].SetValue(_reflections.Ambient);
         _effect.Parameters["EyePosition"].SetValue(eye);
         _effect.Parameters["Channel"].SetValue((float)options.Channel);
         _effect.Parameters["Light"].SetValue(options.Light);
+        var place = view * projection;
+        _effect.Parameters["PictureRight"].SetValue(new Vector4(place.M11, place.M21, place.M31, place.M41));
+        _effect.Parameters["PictureTop"].SetValue(new Vector4(place.M12, place.M22, place.M32, place.M42));
+        _effect.Parameters["PictureDepth"].SetValue(new Vector4(place.M14, place.M24, place.M34, place.M44));
 
+        UseTechnique("Material");
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
-        foreach (var part in _parts.Where(part => IsVisible(part) && !IsBlended(part)))
+        foreach (var part in _parts.Where(part => IsVisible(part) && !IsBlended(part) && !IsGlass(part)))
         {
             Draw(part, nodes, world, view * projection, options);
         }
 
-        // draws glass after the rest and from the back to the front, because each layer covers what is already there
-        _device.DepthStencilState = DepthStencilState.DepthRead;
-        _device.BlendState = BlendState.NonPremultiplied;
-        foreach (var part in _parts.Where(part => IsVisible(part) && IsBlended(part)).OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
+        // draws what is clear after the rest and from the back to the front, because each layer covers what is already there
+        foreach (var part in _parts.Where(part => IsVisible(part) && (IsGlass(part) ? hasGlass : IsBlended(part)))
+                     .OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
         {
+            var isGlass = IsGlass(part);
+            UseTechnique(isGlass ? "Glass" : "Material");
+            if (isGlass)
+            {
+                var area = _device.Viewport.Bounds;
+                var size = new Vector2(_picture!.Width, _picture.Height);
+                _effect.Parameters["Picture"].SetValue(_picture);
+                _effect.Parameters["PictureArea"].SetValue(new Vector4(area.X / size.X, area.Y / size.Y, area.Width / size.X, area.Height / size.Y));
+                _effect.Parameters["PictureLevels"].SetValue((float)Math.Max(0, _picture.LevelCount - UnusedLevels));
+            }
+
+            // hides what is behind the glass, because the glass already shows it at another place
+            _device.DepthStencilState = isGlass ? DepthStencilState.Default : DepthStencilState.DepthRead;
+            _device.BlendState = IsBlended(part) ? BlendState.NonPremultiplied : BlendState.Opaque;
             Draw(part, nodes, world, view * projection, options);
         }
 
@@ -222,6 +273,8 @@ public sealed class ModelRenderer : IDisposable
         _shadowMap.Dispose();
         _white.Dispose();
         _flat.Dispose();
+        _along.Dispose();
+        _picture?.Dispose();
         _solid.Dispose();
         _wireframe.Dispose();
         foreach (var texture in _textures.Values)
@@ -257,7 +310,8 @@ public sealed class ModelRenderer : IDisposable
 
     private ModelMaterial GetMaterial(PartBuffers buffers)
     {
-        return Variant?.Materials[buffers.Index] ?? buffers.Part.Material;
+        var material = Variant?.Materials[buffers.Index] ?? buffers.Part.Material;
+        return _changes.GetValueOrDefault(material, material);
     }
 
     // is asked in each frame, because glass can become solid in another version of the model
@@ -266,11 +320,29 @@ public sealed class ModelRenderer : IDisposable
         return GetMaterial(buffers).AlphaMode == AlphaMode.Blend;
     }
 
-    private void SetSamplers()
+    private bool IsGlass(PartBuffers buffers)
     {
-        for (var i = 0; i < MapCount; i++)
+        return GetMaterial(buffers).Transmission > 0;
+    }
+
+    private void UseTechnique(string name)
+    {
+        _effect.CurrentTechnique = _effect.Techniques[name];
+        // comes again after each change, because a technique gives its own numbers to the images that need another setting
+        // frees the images too, because OpenGL keeps the setting in the image, so one that stays at its old number would change it
+        FreeTextures();
+        for (var i = 0; i < SamplerCount; i++)
         {
             _device.SamplerStates[i] = SamplerState.AnisotropicWrap;
+        }
+    }
+
+    // comes before a picture is drawn too, because the graphics card cannot read it at the same time
+    private void FreeTextures()
+    {
+        for (var i = 0; i < SamplerCount; i++)
+        {
+            _device.Textures[i] = null;
         }
     }
 
@@ -295,13 +367,15 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["NormalMatrix"].SetValue(
             partWorld.Determinant() == 0 ? partWorld : Matrix.Transpose(Matrix.Invert(partWorld)));
         _effect.Parameters["Highlight"].SetValue(ReferenceEquals(part, options.Parts?.PointedPart) ? 1f : 0f);
-        SetMaterial(GetMaterial(buffers), options.HasTextures);
+        var material = GetMaterial(buffers);
+        SetMaterial(material, options.HasTextures);
+        // follows the size of the part, because the file gives the thickness before the part is placed
+        _effect.Parameters["Thickness"].SetValue(material.Thickness * MathF.Cbrt(MathF.Abs(partWorld.Determinant())));
         DrawTriangles(buffers);
     }
 
-    private void SetMaterial(ModelMaterial source, bool hasTextures)
+    private void SetMaterial(ModelMaterial material, bool hasTextures)
     {
-        var material = _changes.GetValueOrDefault(source, source);
         var isCutout = material.AlphaMode == AlphaMode.Cutout
                        || (material.AlphaMode == AlphaMode.Unknown && material.BaseMap is { } image
                            && _cutouts.Contains(image));
@@ -319,6 +393,13 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["FilmIor"].SetValue(material.FilmIor);
         _effect.Parameters["ThinnestFilm"].SetValue(material.ThinnestFilm);
         _effect.Parameters["ThickestFilm"].SetValue(material.ThickestFilm);
+        _effect.Parameters["Ior"].SetValue(material.Ior);
+        _effect.Parameters["Transmission"].SetValue(material.Transmission);
+        _effect.Parameters["Absorption"].SetValue(material.Absorption);
+        _effect.Parameters["Dispersion"].SetValue(material.Dispersion);
+        // shares its place in the shader with the separate opacity, which no format has at the same time
+        _effect.Parameters["Anisotropy"].SetValue(material.OpacityMap is null ? material.Anisotropy : 0);
+        _effect.Parameters["AnisotropyDirection"].SetValue(new Vector2(MathF.Cos(material.AnisotropyRotation), MathF.Sin(material.AnisotropyRotation)));
         _effect.Parameters["OcclusionStrength"].SetValue(material.OcclusionStrength);
         _effect.Parameters["AlphaCutoff"].SetValue(isCutout ? material.AlphaCutoff : -1);
         _effect.Parameters["Unlit"].SetValue(material.IsUnlit ? 1f : 0f);
@@ -329,6 +410,11 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.Occlusion, material.OcclusionMap, _white);
         SetMap(MaterialMap.Emissive, material.EmissiveMap, _white);
         SetMap(MaterialMap.Opacity, material.OpacityMap, _white);
+        if (material.OpacityMap is null && material.Anisotropy > 0)
+        {
+            SetMap(MaterialMap.Anisotropy, material.AnisotropyMap, _along, MaterialMap.Opacity);
+        }
+
         SetMap(MaterialMap.Coat, material.CoatMap, _white);
         SetMap(MaterialMap.CoatRough, material.CoatRoughMap, _white);
         SetMap(MaterialMap.CoatNormal, material.CoatNormalMap, _flat);
@@ -336,12 +422,14 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.SheenRough, material.SheenRoughMap, _white);
         SetMap(MaterialMap.Film, material.FilmMap, _white);
         SetMap(MaterialMap.FilmThickness, material.FilmThicknessMap, _white);
+        SetMap(MaterialMap.Transmission, material.TransmissionMap, _white);
+        SetMap(MaterialMap.Thickness, material.ThicknessMap, _white);
 
-        void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback)
+        void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback, MaterialMap? slot = null)
         {
             var texture = hasTextures && image is not null ? _textures.GetValueOrDefault(image) : null;
             var placement = material.GetPlacement(map);
-            _effect.Parameters[$"{map}Map"].SetValue(texture ?? fallback);
+            _effect.Parameters[$"{slot ?? map}Map"].SetValue(texture ?? fallback);
             _effect.Parameters[$"{map}Turn"].SetValue(placement.Turn);
             _effect.Parameters[$"{map}Move"].SetValue(new Vector3(placement.Move, placement.IsSecond ? 1 : 0));
         }

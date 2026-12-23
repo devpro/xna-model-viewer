@@ -19,7 +19,15 @@ public enum MaterialValue
     Film,
     FilmIor,
     ThinnestFilm,
-    ThickestFilm
+    ThickestFilm,
+    Ior,
+    Transmission,
+    Thickness,
+    GlassColor,
+    GlassDistance,
+    Dispersion,
+    Anisotropy,
+    AnisotropyRotation
 }
 
 /// <summary>
@@ -63,7 +71,15 @@ public sealed record ValueChange(ModelMaterial Material, MaterialValue Value, Ke
             MaterialValue.Film => current with { Film = value.X },
             MaterialValue.FilmIor => current with { FilmIor = value.X },
             MaterialValue.ThinnestFilm => current with { ThinnestFilm = value.X },
-            _ => current with { ThickestFilm = value.X }
+            MaterialValue.ThickestFilm => current with { ThickestFilm = value.X },
+            MaterialValue.GlassColor => current with { GlassColor = color },
+            MaterialValue.Ior => current with { Ior = value.X },
+            MaterialValue.Transmission => current with { Transmission = value.X },
+            MaterialValue.Thickness => current with { Thickness = value.X },
+            MaterialValue.GlassDistance => current with { GlassDistance = value.X },
+            MaterialValue.Dispersion => current with { Dispersion = value.X },
+            MaterialValue.Anisotropy => current with { Anisotropy = value.X },
+            _ => current with { AnisotropyRotation = value.X }
         };
     }
 }

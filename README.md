@@ -97,7 +97,9 @@ The varnish of a car (clear coat) is a second shiny layer over the paint.
 Velvet and other fabrics shine on their edges (sheen).
 The colors of a soap bubble or a shell change with the side they are seen from (iridescence).
 An animation can also change the materials, such as a color or the place of an image.
-Glass is drawn as a thin veil: it does not bend the light.
+Glass bends and blurs what is behind it, takes a deeper color where it is thick, and can split the colors as a prism does.
+Another glass behind it is not seen through it.
+Brushed metal stretches the highlights along its lines (anisotropy).
 
-These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the other extra layers of glTF, such as brushed metal (anisotropy).
+These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the other extra layers of glTF, such as the light that goes through a leaf or the skin.
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

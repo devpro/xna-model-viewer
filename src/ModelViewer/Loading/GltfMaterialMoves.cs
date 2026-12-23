@@ -14,6 +14,9 @@ public sealed class GltfMaterialMoves
     private const string CoatExtension = "extensions/KHR_materials_clearcoat";
     private const string SheenExtension = "extensions/KHR_materials_sheen";
     private const string FilmExtension = "extensions/KHR_materials_iridescence";
+    private const string VolumeExtension = "extensions/KHR_materials_volume";
+    private const string AnisotropyExtension = "extensions/KHR_materials_anisotropy";
+    private const string TransmissionExtension = "extensions/KHR_materials_transmission";
     private const string StrengthPath = "extensions/KHR_materials_emissive_strength/emissiveStrength";
 
     private static readonly Dictionary<string, MaterialValue> s_values = new()
@@ -34,7 +37,15 @@ public sealed class GltfMaterialMoves
         [$"{FilmExtension}/iridescenceFactor"] = MaterialValue.Film,
         [$"{FilmExtension}/iridescenceIor"] = MaterialValue.FilmIor,
         [$"{FilmExtension}/iridescenceThicknessMinimum"] = MaterialValue.ThinnestFilm,
-        [$"{FilmExtension}/iridescenceThicknessMaximum"] = MaterialValue.ThickestFilm
+        [$"{FilmExtension}/iridescenceThicknessMaximum"] = MaterialValue.ThickestFilm,
+        ["extensions/KHR_materials_ior/ior"] = MaterialValue.Ior,
+        ["extensions/KHR_materials_dispersion/dispersion"] = MaterialValue.Dispersion,
+        [$"{TransmissionExtension}/transmissionFactor"] = MaterialValue.Transmission,
+        [$"{VolumeExtension}/thicknessFactor"] = MaterialValue.Thickness,
+        [$"{VolumeExtension}/attenuationColor"] = MaterialValue.GlassColor,
+        [$"{VolumeExtension}/attenuationDistance"] = MaterialValue.GlassDistance,
+        [$"{AnisotropyExtension}/anisotropyStrength"] = MaterialValue.Anisotropy,
+        [$"{AnisotropyExtension}/anisotropyRotation"] = MaterialValue.AnisotropyRotation
     };
 
     private static readonly Dictionary<string, MaterialMap[]> s_maps = new()
@@ -50,7 +61,10 @@ public sealed class GltfMaterialMoves
         [$"{SheenExtension}/sheenColorTexture"] = [MaterialMap.SheenColor],
         [$"{SheenExtension}/sheenRoughnessTexture"] = [MaterialMap.SheenRough],
         [$"{FilmExtension}/iridescenceTexture"] = [MaterialMap.Film],
-        [$"{FilmExtension}/iridescenceThicknessTexture"] = [MaterialMap.FilmThickness]
+        [$"{FilmExtension}/iridescenceThicknessTexture"] = [MaterialMap.FilmThickness],
+        [$"{TransmissionExtension}/transmissionTexture"] = [MaterialMap.Transmission],
+        [$"{VolumeExtension}/thicknessTexture"] = [MaterialMap.Thickness],
+        [$"{AnisotropyExtension}/anisotropyTexture"] = [MaterialMap.Anisotropy]
     };
 
     private readonly GltfFile _file;
@@ -133,7 +147,7 @@ public sealed class GltfMaterialMoves
         {
             if (FindMaterial(index) is { } material)
             {
-                channels.Add(new ValueChange(material, value, [.. ReadKeys(sampler).Select(key => key with { Value = Complete(material, source, path, key.Value) })]));
+                channels.Add(new ValueChange(material, value, [.. ReadKeys(sampler).Select(key => key with { Value = Complete(source, path, key.Value) })]));
             }
         }
         else
@@ -181,15 +195,12 @@ public sealed class GltfMaterialMoves
     }
 
     /// <summary>
-    /// Adds what the viewer keeps in the same value: the glass in the opacity, and the strength in the color of the light.
+    /// Adds what the viewer keeps in the same value: the strength in the color of the light.
     /// </summary>
-    private static Vector4 Complete(ModelMaterial material, JsonElement source, string path, Vector4 value)
+    private static Vector4 Complete(JsonElement source, string path, Vector4 value)
     {
         switch (path)
         {
-            case "pbrMetallicRoughness/baseColorFactor":
-                var alpha = GltfFile.Find(source, path)?[3].GetSingle() ?? 1;
-                return value with { W = alpha > 0 ? value.W * material.Opacity / alpha : value.W };
             case "emissiveFactor":
                 return value * (GltfFile.Find(source, StrengthPath)?.GetSingle() ?? 1);
             case StrengthPath:

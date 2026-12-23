@@ -47,9 +47,6 @@ public sealed class ModelImporter
 
     private const float Gamma = 2.2f;
 
-    // keeps a part of the color of glass, which is drawn as a thin veil and does not bend the light
-    private const float GlassClearness = 0.75f;
-
     private readonly string _path;
     private readonly string _folder;
     private readonly string _fileName;
@@ -112,7 +109,7 @@ public sealed class ModelImporter
         {
             _file = file;
             variants = AddVariants(file, materials);
-            AddFilms(file, materials);
+            AddLayers(file, materials);
         }
 
         var parts = shown
@@ -144,7 +141,7 @@ public sealed class ModelImporter
     {
         try
         {
-            return GltfFile.Open(_path, FilmExtension, GltfVariants.Extension, "KHR_animation_pointer");
+            return GltfFile.Open(_path, "KHR_materials_", "KHR_animation_pointer");
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException or OverflowException or ArgumentException)
         {
@@ -212,9 +209,9 @@ public sealed class ModelImporter
     }
 
     /// <summary>
-    /// Adds the thin films (iridescence) to the materials.
+    /// Adds what Assimp leaves out of the materials: thin films, glass and brushed metal.
     /// </summary>
-    private void AddFilms(GltfFile file, List<ModelMaterial> materials)
+    private void AddLayers(GltfFile file, List<ModelMaterial> materials)
     {
         try
         {
@@ -222,41 +219,54 @@ public sealed class ModelImporter
             foreach (var source in GltfFile.Find(file.Root, "materials")?.EnumerateArray() ?? default)
             {
                 var place = file.FindMaterial(index++);
-                if (place < 0 || place >= materials.Count || GltfFile.Find(source, $"extensions/{FilmExtension}") is not { } film)
+                if (place >= 0 && place < materials.Count && GltfFile.Find(source, "extensions") is { } extensions)
                 {
-                    continue;
+                    materials[place] = AddLayers(file, materials[place], extensions);
                 }
-
-                var map = GltfFile.Find(film, "iridescenceTexture");
-                var thicknessMap = GltfFile.Find(film, "iridescenceThicknessTexture");
-                materials[place] = materials[place] with
-                {
-                    // is absent by default, even when the file gives the rest
-                    Film = ReadNumber("iridescenceFactor", 0),
-                    FilmIor = ReadNumber("iridescenceIor", 1.3f),
-                    ThinnestFilm = ReadNumber("iridescenceThicknessMinimum", 100),
-                    ThickestFilm = ReadNumber("iridescenceThicknessMaximum", 400),
-                    FilmMap = Share(file.ReadImage(map, path => ReadImage(path, isColor: false))),
-                    FilmThicknessMap = Share(file.ReadImage(thicknessMap, path => ReadImage(path, isColor: false))),
-                    Placements = new Dictionary<MaterialMap, MapPlacement>(materials[place].Placements)
-                    {
-                        [MaterialMap.Film] = ToPlacement(map), [MaterialMap.FilmThickness] = ToPlacement(thicknessMap)
-                    }
-                };
-
-                float ReadNumber(string name, float fallback) => GltfFile.Find(film, name)?.GetSingle() ?? fallback;
             }
         }
-        // shows the model without its films, because a damaged file can fail in many ways
+        // shows the model without the rest, because a damaged file can fail in many ways
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _warnings.Add($"The thin films are not read: {exception.Message}");
+            _warnings.Add($"A part of the materials is not read: {exception.Message}");
         }
+    }
 
-        static MapPlacement ToPlacement(System.Text.Json.JsonElement? texture)
+    private ModelMaterial AddLayers(GltfFile file, ModelMaterial material, System.Text.Json.JsonElement extensions)
+    {
+        var placements = new Dictionary<MaterialMap, MapPlacement>(material.Placements);
+        return material with
         {
+            // is absent by default, even when the file gives the rest
+            Film = ReadNumber($"{FilmExtension}/iridescenceFactor", 0),
+            FilmIor = ReadNumber($"{FilmExtension}/iridescenceIor", 1.3f),
+            ThinnestFilm = ReadNumber($"{FilmExtension}/iridescenceThicknessMinimum", 100),
+            ThickestFilm = ReadNumber($"{FilmExtension}/iridescenceThicknessMaximum", 400),
+            FilmMap = ReadLayerMap($"{FilmExtension}/iridescenceTexture", MaterialMap.Film),
+            FilmThicknessMap = ReadLayerMap($"{FilmExtension}/iridescenceThicknessTexture", MaterialMap.FilmThickness),
+            Ior = ReadNumber("KHR_materials_ior/ior", 1.5f),
+            Dispersion = ReadNumber("KHR_materials_dispersion/dispersion", 0),
+            TransmissionMap = ReadLayerMap("KHR_materials_transmission/transmissionTexture", MaterialMap.Transmission),
+            Thickness = ReadNumber("KHR_materials_volume/thicknessFactor", 0),
+            ThicknessMap = ReadLayerMap("KHR_materials_volume/thicknessTexture", MaterialMap.Thickness),
+            GlassColor = GltfFile.Find(extensions, "KHR_materials_volume/attenuationColor") is { } color
+                ? new Vector3(color[0].GetSingle(), color[1].GetSingle(), color[2].GetSingle())
+                : Vector3.One,
+            GlassDistance = ReadNumber("KHR_materials_volume/attenuationDistance", float.PositiveInfinity),
+            Anisotropy = ReadNumber("KHR_materials_anisotropy/anisotropyStrength", 0),
+            AnisotropyRotation = ReadNumber("KHR_materials_anisotropy/anisotropyRotation", 0),
+            AnisotropyMap = ReadLayerMap("KHR_materials_anisotropy/anisotropyTexture", MaterialMap.Anisotropy),
+            Placements = placements
+        };
+
+        float ReadNumber(string path, float fallback) => GltfFile.Find(extensions, path)?.GetSingle() ?? fallback;
+
+        ModelImage? ReadLayerMap(string path, MaterialMap map)
+        {
+            var texture = GltfFile.Find(extensions, path);
             var (isSecond, move, angle, scale) = GltfFile.ReadPlacement(texture);
-            return MapPlacement.Create(isSecond, move, angle, scale);
+            placements[map] = MapPlacement.Create(isSecond, move, angle, scale);
+            return Share(file.ReadImage(texture, name => ReadImage(name, isColor: false)));
         }
     }
 
@@ -412,14 +422,12 @@ public sealed class ModelImporter
             emissive = Vector3.One;
         }
 
-        var alphaMode = ReadAlphaMode(material, baseMap, opacityMap);
-        // stays solid when it is cut out, because the veil of glass would be under the limit of the cut and nothing would be left
-        var clearness = alphaMode == AlphaMode.Cutout ? 0 : ReadTransmission(material) * GlassClearness;
         return new ModelMaterial(material.Name)
         {
             Color = ToLinear(color),
-            Opacity = ReadOpacity(material) * (1 - clearness),
-            AlphaMode = alphaMode,
+            Opacity = ReadOpacity(material),
+            Transmission = ReadTransmission(material),
+            AlphaMode = ReadAlphaMode(material, baseMap, opacityMap),
             AlphaCutoff = ReadFloat(material, "$mat.gltf.alphaCutoff", 0.5f),
             Metallic = ReadFloat(material, "$mat.metallicFactor", metalMap is null ? 0 : 1),
             Roughness = ReadFloat(material, "$mat.roughnessFactor", roughMap is null ? ModelMaterial.DefaultRoughness : 1),
@@ -567,7 +575,6 @@ public sealed class ModelImporter
         {
             "MASK" => AlphaMode.Cutout,
             "BLEND" => AlphaMode.Blend,
-            "OPAQUE" when ReadTransmission(material) > 0 => AlphaMode.Blend,
             "OPAQUE" => AlphaMode.Opaque,
             _ when ReadOpacity(material) < 1 => AlphaMode.Blend,
             // takes a cut rather than a blend, because leaves and hair are far more common than glass, and need no order
