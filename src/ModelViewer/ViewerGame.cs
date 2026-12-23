@@ -50,6 +50,8 @@ public sealed class ViewerGame : Game
     private List<Move> _clips = [];
     private Matrix[] _nodes = [];
     private float[][] _shapes = [];
+    private Task<ReflectionImage> _reflectionImage = null!;
+    private ReflectionMap? _reflections;
     private Matrix _world = Matrix.Identity;
     private BoundingBox _bounds;
     private KeyboardState _keyboard;
@@ -115,6 +117,8 @@ public sealed class ViewerGame : Game
 
     protected override void LoadContent()
     {
+        // prepares the photo beside the first model, so that the window opens at once
+        _reflectionImage = Task.Run(() => ReflectionImage.Load(ReflectionMap.ReadPhoto(), ModelRenderer.KeyLamp));
         _hud = new Hud(GraphicsDevice);
         _backdrop = new Backdrop(GraphicsDevice);
         _lines = new LineRenderer(GraphicsDevice);
@@ -133,6 +137,7 @@ public sealed class ViewerGame : Game
     {
         _loading?.Dispose();
         _renderer?.Dispose();
+        _reflections?.Dispose();
         _lines.Dispose();
         _backdrop.Dispose();
         _hud.Dispose();
@@ -282,11 +287,21 @@ public sealed class ViewerGame : Game
     private void ContinueLoading(float elapsed)
     {
         _loadingTime += elapsed;
+        if (_reflections is null)
+        {
+            if (!_reflectionImage.IsCompleted && !_options.IsScripted)
+            {
+                return;
+            }
+
+            _reflections = new ReflectionMap(GraphicsDevice, _reflectionImage.GetAwaiter().GetResult());
+        }
+
         while (_loading is { } loading)
         {
             try
             {
-                if (loading.Advance(GraphicsDevice, s_loadingBudget) is { } renderer)
+                if (loading.Advance(GraphicsDevice, _reflections, s_loadingBudget) is { } renderer)
                 {
                     _loading = null;
                     if (renderer.Scene.Parts.Count > 0)

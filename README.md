@@ -83,6 +83,7 @@ The two skeletons need the same names of bones, whatever the size of the charact
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
 Images are read in PNG, JPEG, TGA, BMP, PSD, GIF and DDS.
 
+Metal and other shiny surfaces reflect the photo of a room, [Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall) by Sergej Majboroda (CC0).
 The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
 Glass is drawn as a thin veil: it does not bend the light.

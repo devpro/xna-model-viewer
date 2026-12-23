@@ -47,7 +47,7 @@ public sealed class ModelLoading : IDisposable
     /// <summary>
     /// Goes on for a short time, and gives the model when everything is there. The caller then owns it.
     /// </summary>
-    public ModelRenderer? Advance(GraphicsDevice device, TimeSpan budget)
+    public ModelRenderer? Advance(GraphicsDevice device, ReflectionMap reflections, TimeSpan budget)
     {
         if (!_import.IsCompleted)
         {
@@ -55,7 +55,7 @@ public sealed class ModelLoading : IDisposable
         }
 
         var watch = Stopwatch.StartNew();
-        _renderer ??= new ModelRenderer(device, _import.GetAwaiter().GetResult());
+        _renderer ??= new ModelRenderer(device, _import.GetAwaiter().GetResult(), reflections);
         do
         {
             if (_images.Reader.TryRead(out var image))

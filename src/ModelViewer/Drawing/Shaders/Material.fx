@@ -4,7 +4,7 @@
 // A shader has two parts. The vertex shader runs once per vertex and places it on the screen.
 // The pixel shader runs once per pixel and gives its color, from a few questions:
 //   1. What is the surface here?     The maps: color, metal, roughness, normal.
-//   2. What light does it get?       Three lamps, and an environment all around.
+//   2. What light does it get?       A few lamps, and a room all around.
 //   3. How much reaches the eye?     A part is scattered (diffuse), a part is reflected (specular).
 //   4. How to show it on a screen?   Tone mapping, then gamma.
 
@@ -55,6 +55,9 @@ Texture2D OcclusionMap;
 Texture2D EmissiveMap;
 Texture2D OpacityMap;
 Texture2D ShadowMap;
+Texture2D ReflectionPhoto;
+// is the light that comes from each side, made from the photo
+float3 Ambient[9];
 
 sampler2D BaseSampler = sampler_state { Texture = <BaseMap>; };
 sampler2D MetalSampler = sampler_state { Texture = <MetalMap>; };
@@ -72,6 +75,16 @@ sampler2D ShadowSampler = sampler_state
     MagFilter = Point;
     MipFilter = Point;
     AddressU = Clamp;
+    AddressV = Clamp;
+};
+
+sampler2D ReflectionSampler = sampler_state
+{
+    Texture = <ReflectionPhoto>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    AddressU = Wrap;
     AddressV = Clamp;
 };
 
@@ -147,22 +160,51 @@ float3 FaceEye(float3 normal, float3 position, float3 eye)
     return dot(normal, face) < 0 ? -normal : normal;
 }
 
-// A soft lamp seen in a reflection: small and sharp on a mirror, large and faint on a rough surface.
-float SoftBox(float3 direction, float3 lamp, float roughness)
+// Reads the photo of the room in one direction.
+// The photo has a blurred copy for each roughness, because a rough surface mixes what comes from many directions.
+// The copies are under each other in one image: tex2Dlod would choose a mipmap, but it is lost on the way to OpenGL.
+// Metal has no color of its own, so it looks black without something around to reflect.
+#define REFLECTION_COUNT 5
+#define REFLECTION_HEIGHT 256
+
+float3 ReadCopy(float2 place, float copy)
 {
-    float sharpness = lerp(60, 2, sqrt(roughness));
-    return exp(sharpness * (dot(direction, lamp) - 1)) * lerp(1, 0.25, roughness);
+    // stays half a pixel away from the copies above and under
+    float y = clamp(place.y, 0.5 / REFLECTION_HEIGHT, 1 - 0.5 / REFLECTION_HEIGHT);
+    return tex2D(ReflectionSampler, float2(place.x, (copy + y) / REFLECTION_COUNT)).rgb;
 }
 
-// A photo studio made of a few formulas: a floor, a sky and two soft lamps.
-// Metal has no color of its own, so it looks black without something around to reflect.
-float3 GetEnvironment(float3 direction, float roughness)
+// Gives the angle of a direction seen from above, from -PI to PI.
+// Does the work of atan2 without a division by zero.
+float GetTurn(float x, float y)
 {
-    float blur = lerp(0.1, 1, roughness);
-    float3 color = lerp(float3(0.17, 0.16, 0.15), float3(0.62, 0.68, 0.78), smoothstep(-blur, blur, direction.y));
-    color += float3(2.4, 2.3, 2.1) * SoftBox(direction, float3(-0.62, 0.52, 0.59), roughness);
-    color += float3(1.2, 1.4, 1.7) * SoftBox(direction, float3(0.86, 0.37, -0.35), roughness);
-    return color;
+    float2 size = abs(float2(x, y));
+    float ratio = min(size.x, size.y) / max(max(size.x, size.y), 0.00001);
+    float square = ratio * ratio;
+    float angle = ((-0.0464964749 * square + 0.15931422) * square - 0.327622764) * square * ratio + ratio;
+    angle = size.x > size.y ? PI / 2 - angle : angle;
+    angle = y < 0 ? PI - angle : angle;
+    return x < 0 ? -angle : angle;
+}
+
+float3 GetReflection(float3 direction, float roughness)
+{
+    // blurs more where the direction changes fast between two pixels, so that a small shiny part does not sparkle
+    float3 change = fwidth(direction);
+    float copy = max(roughness, sqrt(saturate(length(change) * 0.5))) * (REFLECTION_COUNT - 1);
+    float first = min(floor(copy), REFLECTION_COUNT - 2);
+    float2 place = float2(GetTurn(direction.x, -direction.z) / (2 * PI) + 0.5, acos(clamp(direction.y, -1, 1)) / PI);
+    return lerp(ReadCopy(place, first), ReadCopy(place, first + 1), copy - first);
+}
+
+// Gives the light of the room on a dull surface, which mixes half of the photo at once.
+// Such a wide blur has no detail left, so nine numbers hold it (spherical harmonics).
+float3 GetAmbient(float3 n)
+{
+    float3 light = Ambient[0] + Ambient[1] * n.y + Ambient[2] * n.z + Ambient[3] * n.x;
+    light += Ambient[4] * n.x * n.y + Ambient[5] * n.y * n.z + Ambient[6] * (3 * n.z * n.z - 1);
+    light += Ambient[7] * n.x * n.z + Ambient[8] * (n.x * n.x - n.y * n.y);
+    return max(light, 0);
 }
 
 // Adds one lamp, with the usual formula of games (Cook-Torrance with GGX).
@@ -276,8 +318,8 @@ float4 ShadePixel(PixelInput input) : COLOR0
     float3 light = AddLamp(KeyLamp, float3(3.6, 3.4, 3.1) * keyLight, normal, eye, diffuse, mirror, roughness);
     light += AddLamp(float3(0.72, 0.34, 0.60), float3(0.9, 1.0, 1.2), normal, eye, diffuse, mirror, roughness);
     light += AddLamp(float3(0.45, 0.45, -0.77), float3(1.3, 1.4, 1.6), normal, eye, diffuse, mirror, roughness);
-    light += diffuse * GetEnvironment(normal, 1) * occlusion;
-    light += ReflectEnvironment(mirror, roughness, normalEye) * GetEnvironment(reflect(-eye, normal), roughness) * occlusion;
+    light += diffuse * GetAmbient(normal) * occlusion;
+    light += ReflectEnvironment(mirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
     light += emissive;
 
     // 4. how to show it on a screen?

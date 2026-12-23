@@ -34,7 +34,10 @@ public sealed class ModelRenderer : IDisposable
     private const float ShadowMargin = 1.6f;
     private const float GroundSize = 5;
 
-    private static readonly Vector3 s_keyLamp = Vector3.Normalize(new Vector3(-0.53f, 0.57f, 0.63f));
+    /// <summary>
+    /// Gets the direction of the main lamp.
+    /// </summary>
+    public static Vector3 KeyLamp { get; } = Vector3.Normalize(new Vector3(-0.53f, 0.57f, 0.63f));
 
     private static readonly VertexPosition[] s_ground =
         [new(new Vector3(-1, 0, -1)), new(new Vector3(1, 0, -1)), new(new Vector3(-1, 0, 1)), new(new Vector3(1, 0, 1))];
@@ -43,6 +46,7 @@ public sealed class ModelRenderer : IDisposable
     private readonly Effect _effect;
     private readonly Texture2D _white;
     private readonly Texture2D _flat;
+    private readonly ReflectionMap _reflections;
     private readonly SpriteBatch _spriteBatch;
     private readonly RenderTarget2D _shadowMap;
     private readonly Queue<ModelPart> _missingParts;
@@ -54,9 +58,10 @@ public sealed class ModelRenderer : IDisposable
     private readonly RasterizerState _solid = new() { CullMode = CullMode.None };
     private readonly RasterizerState _wireframe = new() { CullMode = CullMode.None, FillMode = FillMode.WireFrame };
 
-    public ModelRenderer(GraphicsDevice device, ModelScene scene)
+    public ModelRenderer(GraphicsDevice device, ModelScene scene, ReflectionMap reflections)
     {
         _device = device;
+        _reflections = reflections;
         Scene = scene;
         _missingParts = new Queue<ModelPart>(scene.Parts);
         _spriteBatch = new SpriteBatch(device);
@@ -112,14 +117,14 @@ public sealed class ModelRenderer : IDisposable
         var center = (bounds.Min + bounds.Max) / 2;
         // keeps a size for a model that is a single point
         var radius = MathF.Max(Vector3.Distance(bounds.Min, bounds.Max) / 2, 1e-4f) * ShadowMargin;
-        var shadowMatrix = Matrix.CreateLookAt(center + (s_keyLamp * radius * 2), center, Vector3.Up)
+        var shadowMatrix = Matrix.CreateLookAt(center + (KeyLamp * radius * 2), center, Vector3.Up)
                            * Matrix.CreateOrthographic(radius * 2, radius * 2, radius, radius * 3);
-        _effect.Parameters["KeyLamp"].SetValue(s_keyLamp);
+        _effect.Parameters["KeyLamp"].SetValue(KeyLamp);
         _effect.Parameters["ShadowMatrix"].SetValue(shadowMatrix);
         _effect.Parameters["ShadowTexel"].SetValue(radius * 2 / ShadowMapSize);
 
         // frees the picture, because a texture cannot be read while it is drawn
-        for (var i = 0; i <= MapCount; i++)
+        for (var i = 0; i < MapCount + 2; i++)
         {
             _device.Textures[i] = null;
         }
@@ -173,6 +178,8 @@ public sealed class ModelRenderer : IDisposable
         SetSamplers();
         _effect.CurrentTechnique = _effect.Techniques["Material"];
         _effect.Parameters["ShadowMap"].SetValue(_shadowMap);
+        _effect.Parameters["ReflectionPhoto"].SetValue(_reflections.Texture);
+        _effect.Parameters["Ambient"].SetValue(_reflections.Ambient);
         _effect.Parameters["EyePosition"].SetValue(eye);
         _effect.Parameters["Channel"].SetValue((float)options.Channel);
         _effect.Parameters["Light"].SetValue(options.Light);
