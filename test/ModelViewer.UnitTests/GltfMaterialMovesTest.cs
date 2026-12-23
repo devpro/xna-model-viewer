@@ -46,7 +46,7 @@ public sealed class GltfMaterialMovesTest : IDisposable
 
     [Theory]
     [InlineData("/materials/2/extensions/KHR_materials_specular/specularFactor", "*specular*")]
-    [InlineData("/nodes/0/extensions/KHR_node_visibility/visible", "*visible*")]
+    [InlineData("/cameras/0/perspective/yfov", "*yfov (cameras)*")]
     [InlineData("/materials/9/pbrMetallicRoughness/metallicFactor", "*not read*")]
     public void Load_TellsWhatDoesNotChange(string pointer, string warning)
     {

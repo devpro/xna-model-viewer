@@ -40,6 +40,11 @@ public sealed class PartsPanel
     public ModelVariant? Variant { get; set; }
 
     /// <summary>
+    /// Gets or sets the nodes that the file shows at this moment.
+    /// </summary>
+    public IReadOnlyList<bool> VisibleNodes { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets the part under the mouse in the list.
     /// </summary>
     public int? Pointed { get; set; }
@@ -49,6 +54,11 @@ public sealed class PartsPanel
     public bool IsVisible(ModelPart part)
     {
         return !_hidden.Contains(part);
+    }
+
+    private bool IsHiddenByFile(ModelPart part)
+    {
+        return part.Node < VisibleNodes.Count && !VisibleNodes[part.Node];
     }
 
     public void Toggle(int index)
@@ -111,13 +121,19 @@ public sealed class PartsPanel
         hud.Rectangle(left, y, Width, DetailHeight, Color.Black * 0.35f);
         y += Margin / 2;
         IEnumerable<string> details = Pointed is { } pointed
-            ? [LibraryPanel.Shorten(_names[pointed], Width - (2 * Margin)), .. Describe(_scene, _scene.Parts[pointed], Variant?.Materials[pointed])]
+            ? [LibraryPanel.Shorten(_names[pointed], Width - (2 * Margin)), .. DescribeState(_scene.Parts[pointed]), .. Describe(_scene, _scene.Parts[pointed], Variant?.Materials[pointed])]
             : ["Point at a part to see what it is made of", "", "Click: hide it", "Right click: see it alone", "Wheel: scroll"];
         foreach (var line in details.SelectMany(text => Hud.Wrap(text, Width - (2 * Margin), TextScale)).Take(DetailLines))
         {
             hud.Text(line, left + Margin, y, Color.LightGray);
             y += RowHeight;
         }
+    }
+
+    private IEnumerable<string> DescribeState(ModelPart part)
+    {
+        // tells why the part is missing, because a click cannot show it
+        return IsHiddenByFile(part) ? ["Hidden by the file now"] : [];
     }
 
     /// <summary>
@@ -147,6 +163,11 @@ public sealed class PartsPanel
         if (material.Transmission > 0)
         {
             yield return $"Glass {Measure(material.Transmission, material.TransmissionMap)}, bends the light by {material.Ior:G3}";
+        }
+
+        if (material.IsScattering)
+        {
+            yield return $"Scatters light inside, as skin or wax {Measure(material.Scatter, material.ScatterMap)}";
         }
 
         if (material.Leaf > 0)
@@ -236,6 +257,10 @@ public sealed class PartsPanel
         if (!IsVisible(part))
         {
             hud.Rectangle(left + Margin + 2, y + 6, 8, 8, new Color(24, 22, 22));
+            color *= 0.45f;
+        }
+        else if (IsHiddenByFile(part))
+        {
             color *= 0.45f;
         }
 

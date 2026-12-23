@@ -24,7 +24,7 @@ public sealed class LampSetTest : IDisposable
     {
         var scene = Load($$"""{ "type": "directional", "intensity": {{strength}} }""", """{ "translation": [0, 0, 0] }""");
 
-        var lamps = LampSet.FromFile(scene, scene.Animate(null, 0), Matrix.Identity, LampSet.FindExposure(scene));
+        var lamps = LampSet.FromFile(scene, scene.Animate(null, 0), scene.AnimateVisibility(null, 0), Matrix.Identity, LampSet.FindExposure(scene));
 
         lamps.Colors[0].X.Should().BeApproximately(3.5f, 0.01f);
         lamps.Room.Should().BeLessThan(LampSet.Studio.Room);
@@ -39,7 +39,7 @@ public sealed class LampSetTest : IDisposable
             """,
             """{ "translation": [1, 2, 3] }""");
 
-        var lamps = LampSet.FromFile(scene, scene.Animate(null, 0), Matrix.CreateTranslation(10, 0, 0), 1);
+        var lamps = LampSet.FromFile(scene, scene.Animate(null, 0), scene.AnimateVisibility(null, 0), Matrix.CreateTranslation(10, 0, 0), 1);
 
         lamps.Count.Should().Be(2);
         // comes first, because it casts the shadows. It shines to the back, so it is in front.
@@ -57,7 +57,7 @@ public sealed class LampSetTest : IDisposable
     {
         var scene = Load("""{ "type": "point" }""", """{ "translation": [0, 2, 0] }""");
 
-        LampSet.FromFile(scene, scene.Animate(null, 0), Matrix.Identity, 1).Sun.Should().BeNull();
+        LampSet.FromFile(scene, scene.Animate(null, 0), scene.AnimateVisibility(null, 0), Matrix.Identity, 1).Sun.Should().BeNull();
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class LampSetTest : IDisposable
         var lamps = string.Join(", ", Enumerable.Range(1, 12).Select(i => $$"""{ "type": "point", "intensity": {{i}} }"""));
         var scene = Load(lamps, """{ "translation": [0, 5, 0] }""");
 
-        var result = LampSet.FromFile(scene, scene.Animate(null, 0), Matrix.Identity, 1);
+        var result = LampSet.FromFile(scene, scene.Animate(null, 0), scene.AnimateVisibility(null, 0), Matrix.Identity, 1);
 
         result.Count.Should().Be(LampSet.Capacity);
         result.Colors.Select(color => color.X).Should().Equal(12, 11, 10, 9, 8, 7, 6, 5);

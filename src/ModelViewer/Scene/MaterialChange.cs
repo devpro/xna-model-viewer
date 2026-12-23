@@ -29,7 +29,10 @@ public enum MaterialValue
     Anisotropy,
     AnisotropyRotation,
     Leaf,
-    LeafColor
+    LeafColor,
+    Scatter,
+    ScatterColor,
+    ScatterDirection
 }
 
 /// <summary>
@@ -83,7 +86,10 @@ public sealed record ValueChange(ModelMaterial Material, MaterialValue Value, Ke
             MaterialValue.Anisotropy => current with { Anisotropy = value.X },
             MaterialValue.AnisotropyRotation => current with { AnisotropyRotation = value.X },
             MaterialValue.Leaf => current with { Leaf = value.X },
-            _ => current with { LeafColor = color }
+            MaterialValue.LeafColor => current with { LeafColor = color },
+            MaterialValue.Scatter => current with { Scatter = value.X },
+            MaterialValue.ScatterColor => current with { ScatterColor = color },
+            _ => current with { ScatterDirection = value.X }
         };
     }
 }

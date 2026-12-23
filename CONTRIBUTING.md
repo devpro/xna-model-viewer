@@ -66,7 +66,7 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 
 ## Roadmap
 
-1. Draw the other extra layers of glTF, such as the light that spreads inside the skin (volume scatter).
+1. Draw the other extra layers of glTF, such as the reflections that have their own color or strength (specular).
 
 ## Inspirations
 

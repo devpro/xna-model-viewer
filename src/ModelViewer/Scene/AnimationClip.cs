@@ -46,6 +46,18 @@ public sealed record MorphChannel(int Part, Key<float[]>[] Keys)
 }
 
 /// <summary>
+/// Shows or hides one node, with all that is under it.
+/// </summary>
+public sealed record VisibilityChannel(int Node, Key<bool>[] Keys)
+{
+    public bool Evaluate(float time)
+    {
+        // holds each value until the next key, because nothing is between shown and hidden
+        return AnimationChannel.Sample(Keys, time, true, (from, _, _) => from);
+    }
+}
+
+/// <summary>
 /// One animation, with times in seconds.
 /// </summary>
 public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<AnimationChannel> Channels, IReadOnlyList<MorphChannel> Morphs)
@@ -59,6 +71,11 @@ public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<An
     /// Gets what changes in the materials.
     /// </summary>
     public IReadOnlyList<MaterialChange> Materials { get; init; } = [];
+
+    /// <summary>
+    /// Gets what appears and disappears.
+    /// </summary>
+    public IReadOnlyList<VisibilityChannel> Visibility { get; init; } = [];
 
     // merges the times that only differ by a rounding error
     private const float KeyPrecision = 0.001f;
@@ -76,6 +93,7 @@ public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<An
                 .Concat(channel.Scales.Select(key => key.Time)))
             .Concat(Morphs.SelectMany(channel => channel.Keys.Select(key => key.Time)))
             .Concat(Materials.SelectMany(channel => channel.Times))
+            .Concat(Visibility.SelectMany(channel => channel.Keys.Select(key => key.Time)))
             .Where(time => time >= 0 && time <= Duration)
             .DistinctBy(time => MathF.Round(time / KeyPrecision))
             .Order()
@@ -87,6 +105,15 @@ public sealed record AnimationClip(string Name, float Duration, IReadOnlyList<An
         foreach (var channel in Channels)
         {
             pose[channel.Node] = channel.Evaluate(loopTime);
+        }
+    }
+
+    public void ApplyVisibility(float time, bool[] visible)
+    {
+        var loopTime = GetLoopTime(time);
+        foreach (var channel in Visibility)
+        {
+            visible[channel.Node] = channel.Evaluate(loopTime);
         }
     }
 

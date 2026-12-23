@@ -55,6 +55,11 @@ float SheenRoughness;
 // is how much light comes out on the other side of a thin surface, as a leaf does, then its color
 float Leaf;
 float3 LeafColor;
+// is how much of the light that goes in is scattered inside, as in skin or wax, then its color
+float Scatter;
+float3 ScatterColor;
+// is where the scattered light goes: 1 goes on to the other side, -1 comes back, and 0 does both
+float ScatterDirection;
 // is how much of the surface has a thin film, how much it bends the light, then how thick it is, in millionths of a millimeter
 float Film;
 float FilmIor;
@@ -129,6 +134,10 @@ float4 LeafTurn;
 float3 LeafMove;
 float4 LeafColorTurn;
 float3 LeafColorMove;
+float4 ScatterTurn;
+float3 ScatterMove;
+float4 ScatterColorTurn;
+float3 ScatterColorMove;
 float4 AnisotropyTurn;
 float3 AnisotropyMove;
 
@@ -150,6 +159,8 @@ Texture2D TransmissionMap;
 Texture2D ThicknessMap;
 Texture2D LeafMap;
 Texture2D LeafColorMap;
+Texture2D ScatterMap;
+Texture2D ScatterColorMap;
 // is the model without its glass, which the glass shows through
 Texture2D Picture;
 Texture2D ShadowMap;
@@ -170,13 +181,15 @@ sampler2D CoatNormalSampler = sampler_state { Texture = <CoatNormalMap>; };
 sampler2D SheenColorSampler = sampler_state { Texture = <SheenColorMap>; };
 sampler2D SheenRoughSampler = sampler_state { Texture = <SheenRoughMap>; };
 // takes the last places: a pixel shader has 16 of them
-// hence glass and leaves have no fibers, and the direction of a brushed metal takes the place of the opacity
+// hence glass and leaves have no fibers, what scatters inside has no varnish either, and the direction of a brushed metal takes the place of the opacity
 sampler2D FilmSampler = sampler_state { Texture = <FilmMap>; };
 sampler2D FilmThicknessSampler = sampler_state { Texture = <FilmThicknessMap>; };
 sampler2D TransmissionSampler = sampler_state { Texture = <TransmissionMap>; };
 sampler2D ThicknessSampler = sampler_state { Texture = <ThicknessMap>; };
 sampler2D LeafSampler = sampler_state { Texture = <LeafMap>; };
 sampler2D LeafColorSampler = sampler_state { Texture = <LeafColorMap>; };
+sampler2D ScatterSampler = sampler_state { Texture = <ScatterMap>; };
+sampler2D ScatterColorSampler = sampler_state { Texture = <ScatterColorMap>; };
 sampler2D PictureSampler = sampler_state
 {
     Texture = <Picture>;
@@ -428,6 +441,15 @@ float3 MapTone(float3 color)
     return peak < start ? color : lerp(bright, newPeak.xxx, white);
 }
 
+// Limits what glows by itself, because a file can ask for a light of 1,500, which dazzles in a dark room.
+// Changes nothing up to 1, then goes slowly to 1.5, so that a stronger light still looks stronger.
+float3 LimitGlow(float3 glow)
+{
+    float peak = max(glow.r, max(glow.g, glow.b));
+    float over = max(peak - 1, 0);
+    return glow * (1 + 0.5 * over / (over + 4)) / max(peak, 1);
+}
+
 // Tells how much of the main lamp reaches a point, from 0 in the shadow to 1 in the light.
 // The shadow map is a picture taken from the lamp, which holds distances instead of colors.
 // A point that is farther than what the lamp saw in the same direction is behind something.
@@ -604,6 +626,35 @@ float3 AddCoat(float3 under, float coat, float roughness, float3 lamps, float3 n
 #define SOLID 0
 #define GLASS 1
 #define LEAF 2
+#define SKIN 3
+
+// Splits the light that is scattered inside: what comes back, what comes out on the other side,
+// and how far each color goes around the edge of a shadow. Follows the draft of KHR_materials_scatter.
+void ScatterInside(float3 color, float depth, out float3 front, out float3 back, out float3 soft)
+{
+    float forward = (1 + ScatterDirection) / 2;
+    front = color * (1 - forward);
+    back = color * forward;
+    soft = 0;
+    // is a thin wall without a depth
+    [branch]
+    if (Thickness > 0)
+    {
+        // finds how much one meeting inside keeps of each color, from the color that is seen after many of them
+        float3 lost = saturate(4.09712 + 4.20863 * color - sqrt(9.59217 + 41.6808 * color + 17.7126 * color * color));
+        lost *= lost;
+        float3 kept = (1 - lost) / (1 - ScatterDirection * lost);
+        float3 met = Absorption * depth;
+        // is how fast the scattered light fades inside, with the usual approximation of a dense matter
+        float3 fade = met * sqrt(3 * saturate(1 - kept) * saturate(1 - kept * ScatterDirection));
+        float3 crossed = exp(-fade) * forward;
+        color *= 1 - exp(-met);
+        front = color * (1 - crossed);
+        back = color * crossed;
+        // goes far around the edge in a small or clear thing, and stops at once in a large or dense one
+        soft = 0.5 * saturate(1 / max(fade, 0.001));
+    }
+}
 
 float4 Shade(PixelInput input, int kind)
 {
@@ -614,7 +665,7 @@ float4 Shade(PixelInput input, int kind)
     float3 base = ToLinear(image.rgb) * ToLinear(input.Color.rgb) * BaseColor.rgb;
     float4 surface = tex2D(RoughSampler, PlaceMap(input.Uv, RoughTurn, RoughMove));
     // reads both in the same image for glass, which only glTF has
-    float metallic = saturate((kind == GLASS ? surface.b : tex2D(MetalSampler, PlaceMap(input.Uv, MetalTurn, MetalMove)).b) * Metallic);
+    float metallic = saturate((kind == GLASS || kind == SKIN ? surface.b : tex2D(MetalSampler, PlaceMap(input.Uv, MetalTurn, MetalMove)).b) * Metallic);
     // keeps a little roughness, because a perfect mirror would show a lamp as a single pixel
     float roughness = clamp(surface.g * Roughness, 0.045, 1);
     float occlusion = lerp(1, tex2D(OcclusionSampler, PlaceMap(input.Uv, OcclusionTurn, OcclusionMove)).r, OcclusionStrength);
@@ -624,8 +675,13 @@ float4 Shade(PixelInput input, int kind)
     float3 normal = FaceEye(normalize(input.Normal), input.WorldPosition, eye);
     float keyLight = GetLight(input.WorldPosition, normal);
     // follows the smooth surface, because varnish fills the relief under it
-    float2 coatUv = PlaceMap(input.Uv, CoatNormalTurn, CoatNormalMove);
-    float3 coatNormal = BendNormal(normal, input.WorldPosition, coatUv, tex2D(CoatNormalSampler, coatUv).xyz, CoatNormalScale);
+    float3 coatNormal = normal;
+    if (kind != SKIN)
+    {
+        float2 coatUv = PlaceMap(input.Uv, CoatNormalTurn, CoatNormalMove);
+        coatNormal = BendNormal(normal, input.WorldPosition, coatUv, tex2D(CoatNormalSampler, coatUv).xyz, CoatNormalScale);
+    }
+
     float2 normalUv = PlaceMap(input.Uv, NormalTurn, NormalMove);
     normal = BendNormal(normal, input.WorldPosition, normalUv, tex2D(NormalSampler, normalUv).xyz, NormalScale);
 
@@ -649,12 +705,27 @@ float4 Shade(PixelInput input, int kind)
 
     float3 reflected = ReflectEnvironment(mirror, roughness, normalEye);
     float3 through = 0;
-    if (kind == GLASS)
+    // is what comes out on the other side of a leaf, or of something that scatters the light inside
+    float3 leaf = 0;
+    float3 inside = 0;
+    float3 soft = 0;
+    if (kind == GLASS || kind == SKIN)
     {
         float transmission = saturate(Transmission * tex2D(TransmissionSampler, PlaceMap(input.Uv, TransmissionTurn, TransmissionMove)).r);
         float depth = Thickness * tex2D(ThicknessSampler, PlaceMap(input.Uv, ThicknessTurn, ThicknessMove)).g;
         float kept = 1 - saturate(max(reflected.r, max(reflected.g, reflected.b)));
         through = diffuse * LookThrough(input.WorldPosition, eye, normal, depth, roughness) * transmission * kept;
+        if (kind == SKIN)
+        {
+            float scatter = saturate(Scatter * tex2D(ScatterSampler, PlaceMap(input.Uv, ScatterTurn, ScatterMove)).a);
+            float3 color = ScatterColor * ToLinear(tex2D(ScatterColorSampler, PlaceMap(input.Uv, ScatterColorTurn, ScatterColorMove)).rgb) * scatter;
+            ScatterInside(color, depth, inside, leaf, soft);
+            inside *= transmission * (1 - metallic);
+            leaf *= transmission * (1 - metallic);
+            // is clear in a volume as far as its depth allows, and in a thin wall as far as it does not scatter
+            through *= Thickness > 0 ? 1 : 1 - scatter;
+        }
+
         diffuse *= 1 - transmission;
     }
 
@@ -685,8 +756,14 @@ float4 Shade(PixelInput input, int kind)
         reflectionNormal = normalize(lerp(bent, normal, bend * bend));
     }
 
-    float coat = saturate(Coat * tex2D(CoatSampler, PlaceMap(input.Uv, CoatTurn, CoatMove)).r);
-    float coatRoughness = clamp(CoatRoughness * tex2D(CoatRoughSampler, PlaceMap(input.Uv, CoatRoughTurn, CoatRoughMove)).g, 0.045, 1);
+    float coat = 0;
+    float coatRoughness = 1;
+    if (kind != SKIN)
+    {
+        coat = saturate(Coat * tex2D(CoatSampler, PlaceMap(input.Uv, CoatTurn, CoatMove)).r);
+        coatRoughness = clamp(CoatRoughness * tex2D(CoatRoughSampler, PlaceMap(input.Uv, CoatRoughTurn, CoatRoughMove)).g, 0.045, 1);
+    }
+
     float3 fibers = 0;
     float fiberRoughness = 1;
     if (kind == SOLID)
@@ -697,7 +774,6 @@ float4 Shade(PixelInput input, int kind)
     }
 
     // splits the scattered light of a leaf: a part comes back, and a part comes out on the other side
-    float3 leaf = 0;
     if (kind == LEAF)
     {
         float leaves = saturate(Leaf * tex2D(LeafSampler, PlaceMap(input.Uv, LeafTurn, LeafMove)).a);
@@ -737,30 +813,43 @@ float4 Shade(PixelInput input, int kind)
                 }
             }
 
-            if (kind == LEAF)
+            if (kind == SKIN)
+            {
+                // softens the edge of the shadow by as much as the light goes around it
+                float3 shadow = i == 0 ? lerp(keyLight, 1, soft) : 1;
+                light += inside * open * shadow * saturate((dot(normal, lamp) + soft) / ((1 + soft) * (1 + soft))) / PI;
+            }
+
+            if (kind == LEAF || kind == SKIN)
             {
                 // ignores the shadow, because a leaf always hides the lamp from its own other side
                 light += leaf * open * saturate(-dot(normal, lamp)) / PI;
             }
 
-            [branch]
-            if (Coat > 0)
+            if (kind != SKIN)
             {
-                coatLight += AddLamp(lamp, color, coatNormal, eye, float3(0, 0, 0), CoatMirror, coatRoughness);
+                [branch]
+                if (Coat > 0)
+                {
+                    coatLight += AddLamp(lamp, color, coatNormal, eye, float3(0, 0, 0), CoatMirror, coatRoughness);
+                }
             }
         }
     }
 
-    light += (diffuse * GetAmbient(normal) + leaf * GetAmbient(-normal)) * occlusion;
+    light += ((diffuse + inside) * GetAmbient(normal) + leaf * GetAmbient(-normal)) * occlusion;
     light += reflected * GetReflection(reflect(-eye, reflectionNormal), roughness) * occlusion;
     if (kind == SOLID)
     {
         light = AddSheen(light, fibers, fiberRoughness, fiberLight, normal, eye, occlusion);
     }
 
-    light += emissive;
-    light = AddCoat(light, coat, coatRoughness, coatLight, coatNormal, eye, occlusion);
-    through *= 1 - coat * (0.04 + 0.96 * pow(1 - saturate(dot(coatNormal, eye)), 5));
+    light += LimitGlow(emissive);
+    if (kind != SKIN)
+    {
+        light = AddCoat(light, coat, coatRoughness, coatLight, coatNormal, eye, occlusion);
+        through *= 1 - coat * (0.04 + 0.96 * pow(1 - saturate(dot(coatNormal, eye)), 5));
+    }
 
     // 4. how to show it on a screen?
     // adds the picture at the end, because its colors are already the ones of the screen
@@ -794,6 +883,11 @@ float4 ShadeGlass(PixelInput input) : COLOR0
 float4 ShadeLeaf(PixelInput input) : COLOR0
 {
     return Shade(input, LEAF);
+}
+
+float4 ShadeSkin(PixelInput input) : COLOR0
+{
+    return Shade(input, SKIN);
 }
 
 // Draws the picture of the lamp: each pixel holds the distance of what the lamp sees first.
@@ -891,6 +985,15 @@ technique Leaves
     {
         VertexShader = compile vs_3_0 PlaceVertex();
         PixelShader = compile ps_3_0 ShadeLeaf();
+    }
+}
+
+technique Skin
+{
+    pass Main
+    {
+        VertexShader = compile vs_3_0 PlaceVertex();
+        PixelShader = compile ps_3_0 ShadeSkin();
     }
 }
 

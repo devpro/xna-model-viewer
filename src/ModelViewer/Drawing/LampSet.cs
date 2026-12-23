@@ -64,12 +64,12 @@ public sealed class LampSet
     public bool IsFromFile { get; private init; }
 
     /// <summary>
-    /// Places the lamps of a file. The nodes are the ones of this moment, because a lamp can move.
+    /// Places the lamps of a file. The nodes are the ones of this moment, because a lamp can move, and appear or disappear.
     /// </summary>
-    public static LampSet FromFile(ModelScene scene, Matrix[] nodes, Matrix world, float exposure)
+    public static LampSet FromFile(ModelScene scene, Matrix[] nodes, bool[] visible, Matrix world, float exposure)
     {
         // puts a sun first, because only the first lamp casts shadows
-        var lamps = scene.Lamps.Select(lamp => Place(lamp, nodes, world))
+        var lamps = scene.Lamps.Where(lamp => visible[lamp.Node]).Select(lamp => Place(lamp, nodes, world))
             .OrderByDescending(lamp => lamp.Source.IsSun).ThenByDescending(lamp => Measure(lamp, scene, world)).Take(Capacity).ToList();
         var set = new LampSet { IsFromFile = true, Room = RoomOfFile, Sun = lamps is [{ Source.IsSun: true } sun, ..] ? -sun.Direction : null };
         foreach (var (source, position, direction) in lamps)
@@ -88,6 +88,7 @@ public sealed class LampSet
     /// <summary>
     /// Finds by how much to multiply the lamps of a file, so that they are never too strong for the eyes nor too weak to see the model.
     /// Works as the exposure of a camera, because one file asks for a light of 0.02 and the next one for 10,000.
+    /// Counts the hidden lamps too, so that a lamp that appears does not dazzle.
     /// </summary>
     public static float FindExposure(ModelScene scene)
     {

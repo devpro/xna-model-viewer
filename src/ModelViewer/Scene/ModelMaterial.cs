@@ -41,7 +41,9 @@ public enum MaterialMap
     Thickness,
     Anisotropy,
     Leaf,
-    LeafColor
+    LeafColor,
+    Scatter,
+    ScatterColor
 }
 
 /// <summary>
@@ -179,6 +181,23 @@ public sealed record ModelMaterial(string Name)
     public Vector3 LeafColor { get; init; } = Vector3.One;
 
     /// <summary>
+    /// Gets how much of the light that goes in is scattered inside, as in skin, wax or milk. It needs a transmission too.
+    /// </summary>
+    public float Scatter { get; init; }
+
+    public Vector3 ScatterColor { get; init; } = Vector3.One;
+
+    /// <summary>
+    /// Gets where the scattered light goes: 1 goes on to the other side, -1 comes back, and 0 does both.
+    /// </summary>
+    public float ScatterDirection { get; init; }
+
+    /// <summary>
+    /// Gets if something scatters the light. A volume that takes nothing from the light has nothing inside to scatter it.
+    /// </summary>
+    public bool IsScattering => Scatter > 0 && Transmission > 0 && (Thickness <= 0 || Absorption != Vector3.Zero);
+
+    /// <summary>
     /// Gets how much the surface is brushed, as the bottom of a pan. Its tiny lines stretch the highlights.
     /// </summary>
     public float Anisotropy { get; init; }
@@ -268,6 +287,13 @@ public sealed record ModelMaterial(string Name)
     public ModelImage? LeafColorMap { get; init; }
 
     /// <summary>
+    /// Gets the image whose alpha channel tells where the light is scattered inside.
+    /// </summary>
+    public ModelImage? ScatterMap { get; init; }
+
+    public ModelImage? ScatterColorMap { get; init; }
+
+    /// <summary>
     /// Gets the image whose red and green channels hold the direction of the lines, and the blue one how deep they are.
     /// </summary>
     public ModelImage? AnisotropyMap { get; init; }
@@ -281,7 +307,7 @@ public sealed record ModelMaterial(string Name)
         new[]
             {
                 BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap, SheenColorMap, SheenRoughMap,
-                FilmMap, FilmThicknessMap, TransmissionMap, ThicknessMap, AnisotropyMap, LeafMap, LeafColorMap
+                FilmMap, FilmThicknessMap, TransmissionMap, ThicknessMap, AnisotropyMap, LeafMap, LeafColorMap, ScatterMap, ScatterColorMap
             }
             .OfType<ModelImage>().Distinct();
 

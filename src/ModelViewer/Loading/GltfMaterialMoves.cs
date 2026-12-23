@@ -17,6 +17,7 @@ public sealed class GltfMaterialMoves
     private const string VolumeExtension = "extensions/KHR_materials_volume";
     private const string AnisotropyExtension = "extensions/KHR_materials_anisotropy";
     private const string LeafExtension = "extensions/KHR_materials_diffuse_transmission";
+    private const string ScatterExtension = "extensions/KHR_materials_scatter";
     private const string TransmissionExtension = "extensions/KHR_materials_transmission";
     private const string StrengthPath = "extensions/KHR_materials_emissive_strength/emissiveStrength";
 
@@ -48,7 +49,10 @@ public sealed class GltfMaterialMoves
         [$"{AnisotropyExtension}/anisotropyStrength"] = MaterialValue.Anisotropy,
         [$"{AnisotropyExtension}/anisotropyRotation"] = MaterialValue.AnisotropyRotation,
         [$"{LeafExtension}/diffuseTransmissionFactor"] = MaterialValue.Leaf,
-        [$"{LeafExtension}/diffuseTransmissionColorFactor"] = MaterialValue.LeafColor
+        [$"{LeafExtension}/diffuseTransmissionColorFactor"] = MaterialValue.LeafColor,
+        [$"{ScatterExtension}/scatterStrengthFactor"] = MaterialValue.Scatter,
+        [$"{ScatterExtension}/multiscatterColorFactor"] = MaterialValue.ScatterColor,
+        [$"{ScatterExtension}/scatterAnisotropy"] = MaterialValue.ScatterDirection
     };
 
     private static readonly Dictionary<string, MaterialMap[]> s_maps = new()
@@ -69,7 +73,9 @@ public sealed class GltfMaterialMoves
         [$"{VolumeExtension}/thicknessTexture"] = [MaterialMap.Thickness],
         [$"{AnisotropyExtension}/anisotropyTexture"] = [MaterialMap.Anisotropy],
         [$"{LeafExtension}/diffuseTransmissionTexture"] = [MaterialMap.Leaf],
-        [$"{LeafExtension}/diffuseTransmissionColorTexture"] = [MaterialMap.LeafColor]
+        [$"{LeafExtension}/diffuseTransmissionColorTexture"] = [MaterialMap.LeafColor],
+        [$"{ScatterExtension}/scatterStrengthTexture"] = [MaterialMap.Scatter],
+        [$"{ScatterExtension}/multiscatterColorTexture"] = [MaterialMap.ScatterColor]
     };
 
     private readonly GltfFile _file;
@@ -115,7 +121,7 @@ public sealed class GltfMaterialMoves
             var channels = new List<MaterialChange>();
             foreach (var channel in animation.GetProperty("channels").EnumerateArray())
             {
-                if (GltfFile.Find(channel, $"target/extensions/{Extension}/pointer")?.GetString() is { } pointer)
+                if (GltfFile.Find(channel, $"target/extensions/{Extension}/pointer")?.GetString() is { } pointer && !GltfNodes.IsVisibility(pointer))
                 {
                     AddChannel(channels, pointer.Trim('/'), animation.GetProperty("samplers")[channel.GetProperty("sampler").GetInt32()]);
                 }

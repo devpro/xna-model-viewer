@@ -211,6 +211,35 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsWhatScattersInside()
+    {
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
+
+        var material = LoadGltf("""
+            "extensions": { "KHR_materials_transmission": { "transmissionFactor": 1 }, "KHR_materials_scatter": {
+              "scatterStrengthFactor": 0.5, "scatterStrengthTexture": { "index": 0 }, "scatterAnisotropy": 1,
+              "multiscatterColorFactor": [0.25, 1, 0.5], "multiscatterColorTexture": { "index": 1 } } }
+            """);
+
+        (material.Scatter, material.ScatterColor).Should().Be((0.5f, new Vector3(0.25f, 1, 0.5f)));
+        material.ScatterDirection.Should().BeInRange(0.99f, 0.9999f, "the formula divides by zero at 1");
+        new[] { material.ScatterMap, material.ScatterColorMap }.Select(image => Path.GetFileName(image!.Name)).Should().Equal("color.png", "surface.png");
+    }
+
+    [Theory]
+    [InlineData(0, 0, false)]
+    [InlineData(1, 0, true)]
+    [InlineData(1, 2, false)]
+    public void IsScattering_NeedsSomethingInside(float transmission, float thickness, bool isScattering)
+    {
+        var material = new ModelMaterial("skin") { Scatter = 1, Transmission = transmission, Thickness = thickness };
+
+        material.IsScattering.Should().Be(isScattering);
+        (material with { Transmission = 1, GlassColor = new Vector3(0.5f), GlassDistance = 1 }).IsScattering.Should().BeTrue();
+    }
+
+    [Fact]
     public void Load_ReadsALeaf()
     {
         _folder.Write("color.png");
@@ -290,7 +319,7 @@ public sealed class ModelMaterialTest : IDisposable
             {
               "asset": { "version": "2.0" },
               "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_materials_volume", "KHR_materials_ior", "KHR_materials_dispersion",
-                "KHR_materials_anisotropy", "KHR_materials_diffuse_transmission", "KHR_texture_transform"],
+                "KHR_materials_anisotropy", "KHR_materials_diffuse_transmission", "KHR_materials_scatter", "KHR_texture_transform"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],

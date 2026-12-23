@@ -98,12 +98,14 @@ Leaves, hair and fences are cut out, also in old formats, where the viewer guess
 The varnish of a car (clear coat) is a second shiny layer over the paint.
 Velvet and other fabrics shine on their edges (sheen).
 The colors of a soap bubble or a shell change with the side they are seen from (iridescence).
-An animation can also change the materials, such as a color or the place of an image.
+An animation can also change the materials, such as a color or the place of an image, and make parts and lamps appear or disappear.
 Glass bends and blurs what is behind it, takes a deeper color where it is thick, and can split the colors as a prism does.
 Another glass behind it is not seen through it.
 Brushed metal stretches the highlights along its lines (anisotropy).
 Leaves, paper and thin porcelain glow when a lamp is behind them (diffuse transmission).
+Skin, wax and milky glass take the color of the light that is scattered inside them (`KHR_materials_scatter`, which is still a draft).
+What glows by itself is limited, so that it never dazzles in a dark room.
 The lamps of a file are off at first, and the viewer adjusts their strength, as the exposure of a camera does. Up to eight of them are shown.
 
-These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the other extra layers of glTF, such as the light that spreads inside the skin (volume scatter).
+These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the reflections of glTF that have their own color or strength (specular).
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -2,7 +2,13 @@ using Microsoft.Xna.Framework;
 
 namespace ModelViewer.Scene;
 
-public sealed record ModelNode(string Name, int Parent, Matrix Rest);
+public sealed record ModelNode(string Name, int Parent, Matrix Rest)
+{
+    /// <summary>
+    /// Gets if the file shows the node when nothing is played.
+    /// </summary>
+    public bool IsVisible { get; init; } = true;
+}
 
 /// <summary>
 /// Moves the vertices from the space of the mesh to the space of a node.
@@ -136,6 +142,21 @@ public sealed class ModelScene
         Matrix[] pose = [.. Nodes.Select(node => node.Rest)];
         clip?.Apply(time, pose);
         return ComputeMatrices(pose);
+    }
+
+    /// <summary>
+    /// Tells for each node if it shows at a time of an animation. A hidden node hides all that is under it.
+    /// </summary>
+    public bool[] AnimateVisibility(AnimationClip? clip, float time)
+    {
+        bool[] visible = [.. Nodes.Select(node => node.IsVisible)];
+        clip?.ApplyVisibility(time, visible);
+        for (var i = 0; i < visible.Length; i++)
+        {
+            visible[i] &= Nodes[i].Parent < 0 || visible[Nodes[i].Parent];
+        }
+
+        return visible;
     }
 
     /// <summary>

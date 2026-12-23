@@ -64,6 +64,7 @@ public sealed class ModelRenderer : IDisposable
         _device = device;
         _reflections = reflections;
         Scene = scene;
+        VisibleNodes = scene.AnimateVisibility(null, 0);
         _missingParts = new Queue<ModelPart>(scene.Parts);
         _spriteBatch = new SpriteBatch(device);
         _effect = new Effect(device, ReadShader());
@@ -81,6 +82,11 @@ public sealed class ModelRenderer : IDisposable
     /// Gets or sets the lamps that light the model.
     /// </summary>
     public LampSet Lamps { get; set; } = LampSet.Studio;
+
+    /// <summary>
+    /// Gets or sets the nodes that the file shows at this moment.
+    /// </summary>
+    public IReadOnlyList<bool> VisibleNodes { get; set; }
 
     /// <summary>
     /// Gets or sets the version of the model to draw, or nothing for the materials of the parts.
@@ -153,11 +159,11 @@ public sealed class ModelRenderer : IDisposable
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
         UseTechnique("ShadowMap");
-        foreach (var part in _parts.Where(part => parts?.IsVisible(part.Part) ?? true))
+        foreach (var part in _parts.Where(part => IsVisible(part, parts)))
         {
             part.Update(nodes, shapes[part.Index]);
-            // lets the light through glass
-            if (!IsBlended(part) && !IsGlass(part))
+            // lets the light through clear glass
+            if (!IsBlended(part) && (!IsGlass(part) || GetMaterial(part).IsScattering))
             {
                 _effect.Parameters["WorldViewProjection"].SetValue(GetWorld(part.Part, nodes, world) * shadowMatrix);
                 SetMaterial(GetMaterial(part), hasTextures: true);
@@ -192,7 +198,7 @@ public sealed class ModelRenderer : IDisposable
     /// </summary>
     public bool HasGlass(PartsPanel? parts)
     {
-        return _parts.Exists(part => IsGlass(part) && (parts?.IsVisible(part.Part) ?? true));
+        return _parts.Exists(part => IsGlass(part) && IsVisible(part, parts));
     }
 
     /// <summary>
@@ -239,7 +245,7 @@ public sealed class ModelRenderer : IDisposable
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
         var technique = "";
-        foreach (var part in _parts.Where(part => IsVisible(part) && !IsBlended(part) && !IsGlass(part)))
+        foreach (var part in _parts.Where(part => IsVisible(part, options.Parts) && !IsBlended(part) && !IsGlass(part)))
         {
             if (technique != GetSolidTechnique(part))
             {
@@ -251,11 +257,11 @@ public sealed class ModelRenderer : IDisposable
         }
 
         // draws what is clear after the rest and from the back to the front, because each layer covers what is already there
-        foreach (var part in _parts.Where(part => IsVisible(part) && (IsGlass(part) ? hasGlass : IsBlended(part)))
+        foreach (var part in _parts.Where(part => IsVisible(part, options.Parts) && (IsGlass(part) ? hasGlass : IsBlended(part)))
                      .OrderByDescending(part => Vector3.DistanceSquared(part.GetCenter(nodes, world), eye)))
         {
             var isGlass = IsGlass(part);
-            UseTechnique(isGlass ? "Glass" : GetSolidTechnique(part));
+            UseTechnique(!isGlass ? GetSolidTechnique(part) : GetMaterial(part).IsScattering ? "Skin" : "Glass");
             if (isGlass)
             {
                 var area = _device.Viewport.Bounds;
@@ -270,8 +276,6 @@ public sealed class ModelRenderer : IDisposable
             _device.BlendState = IsBlended(part) ? BlendState.NonPremultiplied : BlendState.Opaque;
             Draw(part, nodes, world, view * projection, options);
         }
-
-        bool IsVisible(PartBuffers buffers) => options.Parts?.IsVisible(buffers.Part) ?? true;
     }
 
     public void Dispose()
@@ -314,6 +318,11 @@ public sealed class ModelRenderer : IDisposable
     private static Matrix GetWorld(ModelPart part, Matrix[] nodes, Matrix world)
     {
         return part.IsSkinned ? world : nodes[part.Node] * world;
+    }
+
+    private bool IsVisible(PartBuffers buffers, PartsPanel? parts)
+    {
+        return VisibleNodes[buffers.Part.Node] && (parts?.IsVisible(buffers.Part) ?? true);
     }
 
     private ModelMaterial GetMaterial(PartBuffers buffers)
@@ -423,6 +432,9 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["Absorption"].SetValue(material.Absorption);
         _effect.Parameters["Leaf"].SetValue(material.Leaf);
         _effect.Parameters["LeafColor"].SetValue(material.LeafColor);
+        _effect.Parameters["Scatter"].SetValue(material.Scatter);
+        _effect.Parameters["ScatterColor"].SetValue(material.ScatterColor);
+        _effect.Parameters["ScatterDirection"].SetValue(material.ScatterDirection);
         _effect.Parameters["Dispersion"].SetValue(material.Dispersion);
         // shares its place in the shader with the separate opacity, which no format has at the same time
         _effect.Parameters["Anisotropy"].SetValue(material.OpacityMap is null ? material.Anisotropy : 0);
@@ -453,6 +465,8 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.Thickness, material.ThicknessMap, _white);
         SetMap(MaterialMap.Leaf, material.LeafMap, _white);
         SetMap(MaterialMap.LeafColor, material.LeafColorMap, _white);
+        SetMap(MaterialMap.Scatter, material.ScatterMap, _white);
+        SetMap(MaterialMap.ScatterColor, material.ScatterColorMap, _white);
 
         void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback, MaterialMap? slot = null)
         {

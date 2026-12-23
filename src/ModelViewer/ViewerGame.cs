@@ -402,9 +402,16 @@ public sealed class ViewerGame : Game
         _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
         _shapes = _scene?.AnimateMorphs(_player.Clip, _player.Time) ?? [];
         _shapeSliders?.Apply(_shapes);
+        var visible = _scene?.AnimateVisibility(_player.Clip, _player.Time) ?? [];
+        if (_parts is not null)
+        {
+            _parts.VisibleNodes = visible;
+        }
+
         if (_renderer is not null)
         {
-            _renderer.Lamps = _hasFileLamps ? LampSet.FromFile(_scene!, _nodes, _world, _exposure) : LampSet.Studio;
+            _renderer.VisibleNodes = visible;
+            _renderer.Lamps = _hasFileLamps ? LampSet.FromFile(_scene!, _nodes, visible, _world, _exposure) : LampSet.Studio;
         }
 
         _renderer?.ChangeMaterials(_player.Clip?.ApplyMaterials(_player.Time) ?? []);

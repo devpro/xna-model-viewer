@@ -122,8 +122,9 @@ public sealed class ModelImporter
 
         var materialMoves = file is not null && _scene.HasAnimations ? GltfMaterialMoves.Read(file, materials, _warnings) : null;
         // comes before the scene, which takes the warnings as they are
-        var lamps = ReadLamps();
-        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? []))], [.. _warnings.Distinct()])
+        var (nodes, visibility) = file is not null ? ReadNodes(file) : (null, []);
+        var lamps = ReadLamps(nodes);
+        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? [], visibility.ElementAtOrDefault(index) ?? []))], [.. _warnings.Distinct()])
         {
             Lamps = lamps,
             Variants = ReadVariants(variants, [.. shown.Select(entry => entry.Mesh)], parts, materials)
@@ -144,12 +145,36 @@ public sealed class ModelImporter
     {
         try
         {
-            return GltfFile.Open(_path, "KHR_materials_", "KHR_animation_pointer");
+            return GltfFile.Open(_path, "KHR_materials_", "KHR_animation_pointer", GltfNodes.VisibilityExtension, "KHR_lights_punctual");
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException or OverflowException or ArgumentException)
         {
             _warnings.Add($"A part of the materials is not read: {exception.Message}");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Hides the nodes that the file hides, and reads when an animation shows them.
+    /// </summary>
+    private (GltfNodes? Nodes, List<List<VisibilityChannel>> Animations) ReadNodes(GltfFile file)
+    {
+        try
+        {
+            var nodes = GltfNodes.Match(file, _nodes);
+            var animations = nodes.ReadAnimations();
+            foreach (var place in nodes.ReadHidden())
+            {
+                _nodes[place] = _nodes[place] with { IsVisible = false };
+            }
+
+            return (nodes, animations);
+        }
+        // shows the whole model, because a damaged file can fail in many ways
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _warnings.Add($"What the file hides is not read: {exception.Message}");
+            return (null, []);
         }
     }
 
@@ -261,6 +286,12 @@ public sealed class ModelImporter
             LeafMap = ReadLayerMap("KHR_materials_diffuse_transmission/diffuseTransmissionTexture", MaterialMap.Leaf),
             LeafColor = ReadColor("KHR_materials_diffuse_transmission/diffuseTransmissionColorFactor"),
             LeafColorMap = ReadLayerMap("KHR_materials_diffuse_transmission/diffuseTransmissionColorTexture", MaterialMap.LeafColor),
+            Scatter = ReadNumber("KHR_materials_scatter/scatterStrengthFactor", 0),
+            ScatterMap = ReadLayerMap("KHR_materials_scatter/scatterStrengthTexture", MaterialMap.Scatter),
+            ScatterColor = ReadColor("KHR_materials_scatter/multiscatterColorFactor"),
+            ScatterColorMap = ReadLayerMap("KHR_materials_scatter/multiscatterColorTexture", MaterialMap.ScatterColor),
+            // stays inside the limits, where the formula would divide by zero
+            ScatterDirection = Math.Clamp(ReadNumber("KHR_materials_scatter/scatterAnisotropy", 0), -0.999f, 0.999f),
             Placements = placements
         };
 
@@ -657,7 +688,7 @@ public sealed class ModelImporter
         return null;
     }
 
-    private List<ModelLamp> ReadLamps()
+    private List<ModelLamp> ReadLamps(GltfNodes? nodes)
     {
         var lamps = new List<ModelLamp>();
         foreach (var light in _scene.Lights)
@@ -680,18 +711,18 @@ public sealed class ModelImporter
             var fade = new Vector3(light.AttenuationConstant, light.AttenuationLinear, light.AttenuationQuadratic);
             // gives the angle from the middle of the beam in glTF, and the one of the whole beam in the other formats
             var part = _isGltf ? 1 : 0.5f;
-            lamps.Add(new ModelLamp(light.Name, node, light.LightType == LightSourceType.Directional, light.Position, light.Direction, color)
+            lamps.AddRange((nodes?.FindSameLamp(node) ?? [node]).Select(place => new ModelLamp(light.Name, place, light.LightType == LightSourceType.Directional, light.Position, light.Direction, color)
             {
                 Fade = fade.X + fade.Y + fade.Z > 0 ? fade : Vector3.UnitX,
                 InnerAngle = light.LightType == LightSourceType.Spot ? light.AngleInnerCone * part : null,
                 OuterAngle = light.AngleOuterCone * part
-            });
+            }));
         }
 
         return lamps;
     }
 
-    private AnimationClip ReadClip(Animation animation, int index, List<ModelPart> parts, List<MaterialChange> materials)
+    private AnimationClip ReadClip(Animation animation, int index, List<ModelPart> parts, List<MaterialChange> materials, List<VisibilityChannel> visibility)
     {
         var rate = animation.TicksPerSecond > 0 ? animation.TicksPerSecond : _defaultRate;
         var channels = animation.NodeAnimationChannels
@@ -704,8 +735,8 @@ public sealed class ModelImporter
             .ToList();
         var name = string.IsNullOrWhiteSpace(animation.Name) ? $"Animation {index + 1}" : animation.Name;
         // is longer than what Assimp tells when the materials go on after the nodes
-        var duration = materials.SelectMany(channel => channel.Times).Append(ToSeconds(animation.DurationInTicks)).Max();
-        return new AnimationClip(name, duration, channels, [.. animation.MeshMorphAnimationChannels.SelectMany(ReadMorphChannels)]) { Materials = materials };
+        var duration = materials.SelectMany(channel => channel.Times).Concat(visibility.SelectMany(channel => channel.Keys.Select(key => key.Time))).Append(ToSeconds(animation.DurationInTicks)).Max();
+        return new AnimationClip(name, duration, channels, [.. animation.MeshMorphAnimationChannels.SelectMany(ReadMorphChannels)]) { Materials = materials, Visibility = visibility };
 
         IEnumerable<MorphChannel> ReadMorphChannels(MeshMorphAnimationChannel channel)
         {
