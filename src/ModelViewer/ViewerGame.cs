@@ -45,6 +45,8 @@ public sealed class ViewerGame : Game
     private ModelScene? _scene;
     private ModelRenderer? _renderer;
     private PartsPanel? _parts;
+    private ShapesPanel? _shapeSliders;
+    private int? _draggedShape;
     private MoveSet? _moves;
     private string? _movesMessage;
     private List<Move> _clips = [];
@@ -105,6 +107,9 @@ public sealed class ViewerGame : Game
     private int PanelWidth => _hasLibrary && !_library.IsEmpty ? LibraryPanel.Width : 0;
 
     private int PartsWidth => _hasParts && _parts is not null ? PartsPanel.Width : 0;
+
+    // leaves the bottom of the panel to the shapes
+    private int PartsHeight => PanelHeight - (_shapeSliders?.GetHeight(PanelHeight) ?? 0);
 
     private int PanelHeight => ScreenHeight - KeyHints.GetHeight(GetHints(), ScreenWidth);
 
@@ -342,6 +347,8 @@ public sealed class ViewerGame : Game
         _renderer = renderer;
         _scene = renderer?.Scene;
         _parts = _scene is null ? null : new PartsPanel(_scene);
+        _shapeSliders = _scene is null ? null : new ShapesPanel(_scene);
+        _draggedShape = null;
         _quarterTurns = 0;
         _messages.Clear();
         _messages.AddRange(_scene?.Warnings ?? []);
@@ -355,6 +362,7 @@ public sealed class ViewerGame : Game
     {
         _nodes = _scene?.Animate(_player.Clip, _player.Time) ?? [];
         _shapes = _scene?.AnimateMorphs(_player.Clip, _player.Time) ?? [];
+        _shapeSliders?.Apply(_shapes);
     }
 
     /// <summary>
@@ -622,6 +630,7 @@ public sealed class ViewerGame : Game
         if (_parts is not null)
         {
             _parts.Pointed = null;
+            _shapeSliders!.Pointed = null;
         }
 
         if (IsActive || _options.IsScripted)
@@ -630,6 +639,8 @@ public sealed class ViewerGame : Game
             var partsPoint = new Point(point.X - (ScreenWidth - PartsWidth), point.Y);
             var isOverLibrary = point.X < PanelWidth;
             var isOverParts = PartsWidth > 0 && partsPoint.X >= 0 && !isOverLibrary;
+            var shapesPoint = new Point(partsPoint.X, partsPoint.Y - PartsHeight);
+            var shape = isOverParts ? _shapeSliders!.FindRow(shapesPoint, PanelHeight) : null;
             _isOverTime = TimeBarArea.Contains(point);
             var isLeft = mouse.LeftButton == ButtonState.Pressed;
             var isRight = mouse.RightButton == ButtonState.Pressed;
@@ -652,7 +663,18 @@ public sealed class ViewerGame : Game
                 {
                     ClickLibrary(point);
                 }
-                else if (isOverParts && _parts!.FindRow(partsPoint, PanelHeight) is { } part)
+                else if (shape is { } slider)
+                {
+                    if (isRight)
+                    {
+                        _shapeSliders!.Release(slider);
+                    }
+                    else
+                    {
+                        _draggedShape = slider;
+                    }
+                }
+                else if (isOverParts && _parts!.FindRow(partsPoint, PartsHeight) is { } part)
                 {
                     if (isRight)
                     {
@@ -663,6 +685,13 @@ public sealed class ViewerGame : Game
                         _parts.Toggle(part);
                     }
                 }
+            }
+
+            // keeps the same slider when the mouse leaves its row
+            _draggedShape = isLeft ? _draggedShape : null;
+            if (_draggedShape is { } dragged)
+            {
+                _shapeSliders!.Drag(dragged, partsPoint.X);
             }
 
             _isSeeking &= isLeft;
@@ -685,8 +714,18 @@ public sealed class ViewerGame : Game
             var wheel = (mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue) / WheelStep;
             if (isOverParts)
             {
-                _parts!.Scroll(-Math.Sign(wheel) * PartsWheelRows, PanelHeight);
-                _parts.Pointed = _parts.FindRow(partsPoint, PanelHeight);
+                var isOverShapes = shapesPoint.Y >= 0;
+                if (isOverShapes)
+                {
+                    _shapeSliders!.Scroll(-Math.Sign(wheel) * PartsWheelRows, PanelHeight);
+                }
+                else
+                {
+                    _parts!.Scroll(-Math.Sign(wheel) * PartsWheelRows, PartsHeight);
+                }
+
+                _shapeSliders!.Pointed = _draggedShape ?? _shapeSliders.FindRow(shapesPoint, PanelHeight);
+                _parts!.Pointed = _parts.FindRow(partsPoint, PartsHeight);
             }
             else if (!isOverLibrary)
             {
@@ -820,7 +859,7 @@ public sealed class ViewerGame : Game
 
         if (_scene is not null)
         {
-            yield return new KeyHint("P", "Parts", _hasParts);
+            yield return new KeyHint("P", _shapeSliders!.Names.Count > 0 ? "Parts and shapes" : "Parts", _hasParts);
             if (_parts is { HasHidden: true })
             {
                 yield return new KeyHint("A", "Show all");
@@ -879,7 +918,8 @@ public sealed class ViewerGame : Game
 
         if (PartsWidth > 0)
         {
-            _parts!.Draw(_hud, ScreenWidth - PartsWidth, PanelHeight);
+            _parts!.Draw(_hud, ScreenWidth - PartsWidth, PartsHeight);
+            _shapeSliders!.Draw(_hud, ScreenWidth - PartsWidth, PartsHeight, PanelHeight);
         }
 
         TimeBar.Draw(_hud, _player, TimeBarArea.X, TimeBarArea.Y, TimeBarArea.Width, _isOverTime || _isSeeking);
