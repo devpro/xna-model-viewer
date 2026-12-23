@@ -25,7 +25,7 @@ public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialC
 /// </summary>
 public sealed class ModelRenderer : IDisposable
 {
-    private const int MapCount = 10;
+    private const int MapCount = 12;
 
     // is written in the shader too
     private const int ShadowMapSize = 1024;
@@ -288,6 +288,8 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["Coat"].SetValue(material.Coat);
         _effect.Parameters["CoatRoughness"].SetValue(material.CoatRoughness);
         _effect.Parameters["CoatNormalScale"].SetValue(material.CoatNormalScale);
+        _effect.Parameters["Sheen"].SetValue(material.Sheen);
+        _effect.Parameters["SheenRoughness"].SetValue(material.SheenRoughness);
         _effect.Parameters["OcclusionStrength"].SetValue(material.OcclusionStrength);
         _effect.Parameters["AlphaCutoff"].SetValue(isCutout ? material.AlphaCutoff : -1);
         _effect.Parameters["Unlit"].SetValue(material.IsUnlit ? 1f : 0f);
@@ -301,6 +303,8 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.Coat, material.CoatMap, _white);
         SetMap(MaterialMap.CoatRough, material.CoatRoughMap, _white);
         SetMap(MaterialMap.CoatNormal, material.CoatNormalMap, _flat);
+        SetMap(MaterialMap.SheenColor, material.SheenColorMap, _white);
+        SetMap(MaterialMap.SheenRough, material.SheenRoughMap, _white);
 
         void SetMap(MaterialMap map, ModelImage? image, Texture2D fallback)
         {

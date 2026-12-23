@@ -112,6 +112,24 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsTheFibersOfAFabric()
+    {
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
+
+        var material = LoadGltf("""
+            "extensions": { "KHR_materials_sheen": {
+              "sheenColorFactor": [1, 0.5, 0.25], "sheenColorTexture": { "index": 0 },
+              "sheenRoughnessFactor": 0.75, "sheenRoughnessTexture": { "index": 1, "texCoord": 1 } } }
+            """);
+
+        (material.Sheen, material.SheenRoughness).Should().Be((new Vector3(1, 0.5f, 0.25f), 0.75f));
+        new[] { material.SheenColorMap, material.SheenRoughMap }.Select(image => Path.GetFileName(image!.Name)).Should().Equal("color.png", "surface.png");
+        material.GetPlacement(MaterialMap.SheenRough).IsSecond.Should().BeTrue();
+        LoadGltf("\"name\": \"plain\"").Sheen.Should().Be(Vector3.Zero);
+    }
+
+    [Fact]
     public void Load_ShowsGlassAsTransparent()
     {
         var material = LoadGltf("\"extensions\": { \"KHR_materials_transmission\": { \"transmissionFactor\": 1 } }");
@@ -170,7 +188,7 @@ public sealed class ModelMaterialTest : IDisposable
         var path = _folder.Write("model.gltf", $$"""
             {
               "asset": { "version": "2.0" },
-              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_texture_transform"],
+              "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_texture_transform"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],

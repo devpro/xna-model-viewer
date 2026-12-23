@@ -66,7 +66,7 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 
 ## Roadmap
 
-1. Draw the other extra layers of glTF, first the sheen of velvet.
+1. Draw the other extra layers of glTF, first the iridescence of a soap bubble.
 2. Move the textures that a glTF animation moves (`KHR_animation_pointer`).
 3. Read DDS images in BC7, which recent games use.
 

@@ -134,6 +134,11 @@ public sealed class PartsPanel
             yield return $"Varnish {Measure(material.Coat, material.CoatMap)}, rough {Measure(material.CoatRoughness, material.CoatRoughMap)}";
         }
 
+        if (material.Sheen != Vector3.Zero)
+        {
+            yield return $"Fibers of a fabric, ruffled {Measure(material.SheenRoughness, material.SheenRoughMap)}";
+        }
+
         if (part.Morphs.Count > 0)
         {
             yield return $"Shapes: {string.Join(", ", part.Morphs.Select(morph => morph.Name))}";

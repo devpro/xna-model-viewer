@@ -88,7 +88,8 @@ Metal and other shiny surfaces reflect the photo of a room, [Photo Studio Loft H
 The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
 The varnish of a car (clear coat) is a second shiny layer over the paint.
+Velvet and other fabrics shine on their edges (sheen).
 Glass is drawn as a thin veil: it does not bend the light.
 
-These parts of a model are not shown yet: DDS images in BC6H or BC7, animated textures, and the extra layers of glTF such as sheen.
+These parts of a model are not shown yet: DDS images in BC6H or BC7, animated textures, and the other extra layers of glTF, such as the colors of a soap bubble (iridescence).
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

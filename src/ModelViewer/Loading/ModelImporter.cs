@@ -39,6 +39,10 @@ public sealed class ModelImporter
     private const int CoatRoughSlot = 1;
     private const int CoatNormalSlot = 2;
 
+    // are the places of the two images of a fabric
+    private const int SheenColorSlot = 0;
+    private const int SheenRoughSlot = 1;
+
     private const float Gamma = 2.2f;
 
     // keeps a part of the color of glass, which is drawn as a thin veil and does not bend the light
@@ -287,16 +291,22 @@ public sealed class ModelImporter
                 [MaterialMap.Occlusion] = ReadPlacement(material, TextureType.Lightmap),
                 [MaterialMap.Emissive] = ReadPlacement(material, TextureType.Emissive, TextureType.EmissionColor),
                 [MaterialMap.Opacity] = ReadPlacement(material, TextureType.Opacity),
-                [MaterialMap.Coat] = ReadPlacement(material, FindCoatSlot(material, CoatSlot)),
-                [MaterialMap.CoatRough] = ReadPlacement(material, FindCoatSlot(material, CoatRoughSlot)),
-                [MaterialMap.CoatNormal] = ReadPlacement(material, FindCoatSlot(material, CoatNormalSlot))
+                [MaterialMap.Coat] = ReadPlacement(material, FindSlot(material, TextureType.Clearcoat, CoatSlot)),
+                [MaterialMap.CoatRough] = ReadPlacement(material, FindSlot(material, TextureType.Clearcoat, CoatRoughSlot)),
+                [MaterialMap.CoatNormal] = ReadPlacement(material, FindSlot(material, TextureType.Clearcoat, CoatNormalSlot)),
+                [MaterialMap.SheenColor] = ReadPlacement(material, FindSlot(material, TextureType.Sheen, SheenColorSlot)),
+                [MaterialMap.SheenRough] = ReadPlacement(material, FindSlot(material, TextureType.Sheen, SheenRoughSlot))
             },
             Coat = ReadFloat(material, "$mat.clearcoat.factor", 0),
             CoatRoughness = ReadFloat(material, "$mat.clearcoat.roughnessFactor", 0),
             CoatNormalScale = ReadFloat(material, "$tex.scale", 1, TextureType.Clearcoat, CoatNormalSlot),
-            CoatMap = ReadCoatMap(material, CoatSlot),
-            CoatRoughMap = ReadCoatMap(material, CoatRoughSlot),
-            CoatNormalMap = ReadCoatMap(material, CoatNormalSlot),
+            CoatMap = ReadMap(material, isColor: false, TextureType.Clearcoat, CoatSlot),
+            CoatRoughMap = ReadMap(material, isColor: false, TextureType.Clearcoat, CoatRoughSlot),
+            CoatNormalMap = ReadMap(material, isColor: false, TextureType.Clearcoat, CoatNormalSlot),
+            Sheen = ReadSheen(material),
+            SheenRoughness = ReadFloat(material, "$mat.sheen.roughnessFactor", 0),
+            SheenColorMap = ReadMap(material, isColor: false, TextureType.Sheen, SheenColorSlot),
+            SheenRoughMap = ReadMap(material, isColor: false, TextureType.Sheen, SheenRoughSlot),
             IsUnlit = ReadShading(material) == UnlitShading,
             BaseMap = baseMap,
             MetalMap = metalMap,
@@ -313,6 +323,13 @@ public sealed class ModelImporter
     private static float ReadFloat(Material material, string name, float fallback, TextureType type = TextureType.None, int slot = 0)
     {
         return material.GetProperty(Material.CreateFullyQualifiedName(name, type, slot)) is { } property ? property.GetFloatValue() : fallback;
+    }
+
+    private Vector3 ReadSheen(Material material)
+    {
+        // reads glTF only, because Assimp puts other things under this name for some formats
+        var data = _isGltf ? material.GetProperty(Material.CreateFullyQualifiedName("$clr.sheen.factor", TextureType.None, 0))?.RawData : null;
+        return data is { Length: >= 3 * sizeof(float) } ? MemoryMarshal.Read<Vector3>(data) : Vector3.Zero;
     }
 
     private static float ReadTransmission(Material material)
@@ -333,9 +350,9 @@ public sealed class ModelImporter
         return null;
     }
 
-    private static TextureSlot? FindCoatSlot(Material material, int index)
+    private static TextureSlot? FindSlot(Material material, TextureType type, int index)
     {
-        return material.GetMaterialTexture(TextureType.Clearcoat, index, out var slot) && !string.IsNullOrWhiteSpace(slot.FilePath) ? slot : null;
+        return material.GetMaterialTexture(type, index, out var slot) && !string.IsNullOrWhiteSpace(slot.FilePath) ? slot : null;
     }
 
     private static bool HasMap(Material material, params ReadOnlySpan<TextureType> types)
@@ -426,9 +443,9 @@ public sealed class ModelImporter
         return FindSlot(material, types) is { } slot ? ReadImage(slot.FilePath, isColor) : null;
     }
 
-    private ModelImage? ReadCoatMap(Material material, int index)
+    private ModelImage? ReadMap(Material material, bool isColor, TextureType type, int index)
     {
-        return FindCoatSlot(material, index) is { } slot ? ReadImage(slot.FilePath, isColor: false) : null;
+        return FindSlot(material, type, index) is { } slot ? ReadImage(slot.FilePath, isColor) : null;
     }
 
     private ModelImage? ReadImage(string path, bool isColor)

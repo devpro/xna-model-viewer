@@ -36,6 +36,9 @@ float OcclusionStrength;
 float Coat;
 float CoatRoughness;
 float CoatNormalScale;
+// is the color of the short fibers of a fabric, black for all the other surfaces, then how much they are ruffled
+float3 Sheen;
+float SheenRoughness;
 // hides a pixel under this alpha, or no pixel at all when it is negative
 float AlphaCutoff;
 // is 1 to show the color without any light
@@ -69,6 +72,10 @@ float4 CoatRoughTurn;
 float3 CoatRoughMove;
 float4 CoatNormalTurn;
 float3 CoatNormalMove;
+float4 SheenColorTurn;
+float3 SheenColorMove;
+float4 SheenRoughTurn;
+float3 SheenRoughMove;
 
 Texture2D BaseMap;
 Texture2D MetalMap;
@@ -80,6 +87,8 @@ Texture2D OpacityMap;
 Texture2D CoatMap;
 Texture2D CoatRoughMap;
 Texture2D CoatNormalMap;
+Texture2D SheenColorMap;
+Texture2D SheenRoughMap;
 Texture2D ShadowMap;
 Texture2D ReflectionPhoto;
 // is the light that comes from each side, made from the photo
@@ -95,6 +104,8 @@ sampler2D OpacitySampler = sampler_state { Texture = <OpacityMap>; };
 sampler2D CoatSampler = sampler_state { Texture = <CoatMap>; };
 sampler2D CoatRoughSampler = sampler_state { Texture = <CoatRoughMap>; };
 sampler2D CoatNormalSampler = sampler_state { Texture = <CoatNormalMap>; };
+sampler2D SheenColorSampler = sampler_state { Texture = <SheenColorMap>; };
+sampler2D SheenRoughSampler = sampler_state { Texture = <SheenRoughMap>; };
 sampler2D ShadowSampler = sampler_state
 {
     Texture = <ShadowMap>;
@@ -257,12 +268,18 @@ float3 AddLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 
     return (diffuse * (1 - fresnel) / PI + fresnel * distribution * shadow) * lampColor * normalLamp;
 }
 
+static const float3 KeyLampColor = float3(3.6, 3.4, 3.1);
+static const float3 SideLamp = float3(0.72, 0.34, 0.60);
+static const float3 SideLampColor = float3(0.9, 1.0, 1.2);
+static const float3 BackLamp = float3(0.45, 0.45, -0.77);
+static const float3 BackLampColor = float3(1.3, 1.4, 1.6);
+
 // Adds the three lamps: the main one, which casts the shadows, then two weak ones on the sides.
 float3 LightAll(float3 normal, float3 eye, float3 diffuse, float3 mirror, float roughness, float keyLight)
 {
-    return AddLamp(KeyLamp, float3(3.6, 3.4, 3.1) * keyLight, normal, eye, diffuse, mirror, roughness)
-           + AddLamp(float3(0.72, 0.34, 0.60), float3(0.9, 1.0, 1.2), normal, eye, diffuse, mirror, roughness)
-           + AddLamp(float3(0.45, 0.45, -0.77), float3(1.3, 1.4, 1.6), normal, eye, diffuse, mirror, roughness);
+    return AddLamp(KeyLamp, KeyLampColor * keyLight, normal, eye, diffuse, mirror, roughness)
+           + AddLamp(SideLamp, SideLampColor, normal, eye, diffuse, mirror, roughness)
+           + AddLamp(BackLamp, BackLampColor, normal, eye, diffuse, mirror, roughness);
 }
 
 // Reflects the environment, with the approximation of Brian Karis instead of a precomputed table.
@@ -329,6 +346,40 @@ float2 PlaceMap(float4 uv, float4 turn, float3 move)
     return float2(dot(place, turn.xy), dot(place, turn.zw)) + move.xy;
 }
 
+// Adds the light of one lamp on the fibers of a fabric, with the formulas of Charlie (Sony) and Neubelt.
+// The fibers stand up, so they shine where the surface turns away from the eye, unlike a mirror.
+float3 AddFiberLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float roughness)
+{
+    float normalLamp = saturate(dot(normal, lamp));
+    float normalEye = saturate(dot(normal, eye));
+    float normalHalf = saturate(dot(normal, normalize(lamp + eye)));
+    float sharpness = 1 / (roughness * roughness);
+    float distribution = (2 + sharpness) * pow(max(1 - normalHalf * normalHalf, 0.0078125), sharpness * 0.5) / (2 * PI);
+    float shadow = saturate(1 / max(4 * (normalLamp + normalEye - normalLamp * normalEye), 0.001));
+    return lampColor * normalLamp * distribution * shadow;
+}
+
+// Puts a layer of short fibers over a surface, as on velvet.
+float3 AddSheen(float3 under, float4 uv, float3 normal, float3 eye, float keyLight, float occlusion)
+{
+    float3 color = Sheen * ToLinear(tex2D(SheenColorSampler, PlaceMap(uv, SheenColorTurn, SheenColorMove)).rgb);
+    // keeps the formulas away from the smooth fibers, where they are not valid
+    float roughness = clamp(SheenRoughness * tex2D(SheenRoughSampler, PlaceMap(uv, SheenRoughTurn, SheenRoughMove)).a, 0.07, 1);
+    float normalEye = saturate(dot(normal, eye));
+    // is how much of the light of a whole room the fibers send to the eye, with the approximation of three.js
+    float2 low = float2((-339.2 * roughness + 161.4) * roughness - 25.9, (44 * roughness - 23.7) * roughness + 3.26);
+    float2 high = float2((-8.48 * roughness + 14.3) * roughness - 9.95, (1.97 * roughness - 3.27) * roughness + 0.72);
+    float2 curve = roughness < 0.25 ? low : high;
+    float sent = saturate(exp(curve.x * normalEye + curve.y) + 0.1 * max(roughness - 0.25, 0));
+
+    float3 light = AddFiberLamp(KeyLamp, KeyLampColor * keyLight, normal, eye, roughness)
+                   + AddFiberLamp(SideLamp, SideLampColor, normal, eye, roughness)
+                   + AddFiberLamp(BackLamp, BackLampColor, normal, eye, roughness);
+    light += GetAmbient(normal) * sent * occlusion;
+    // darkens the surface under the fibers, because the light that they send back does not reach it
+    return under * (1 - max(color.r, max(color.g, color.b)) * sent) + light * color;
+}
+
 // Puts a layer of varnish over a surface, as on the paint of a car.
 // It reflects 4 % in white, and more at a low angle. What it reflects does not reach the surface under it.
 float3 AddCoat(float3 under, float4 uv, float3 normal, float3 eye, float keyLight, float occlusion)
@@ -374,6 +425,7 @@ float4 ShadePixel(PixelInput input) : COLOR0
     float3 light = LightAll(normal, eye, diffuse, mirror, roughness, keyLight);
     light += diffuse * GetAmbient(normal) * occlusion;
     light += ReflectEnvironment(mirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
+    light = AddSheen(light, input.Uv, normal, eye, keyLight, occlusion);
     light += emissive;
     light = AddCoat(light, input.Uv, coatNormal, eye, keyLight, occlusion);
 

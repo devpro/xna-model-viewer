@@ -32,7 +32,9 @@ public enum MaterialMap
     Opacity,
     Coat,
     CoatRough,
-    CoatNormal
+    CoatNormal,
+    SheenColor,
+    SheenRough
 }
 
 /// <summary>
@@ -93,6 +95,13 @@ public sealed record ModelMaterial(string Name)
     public float CoatNormalScale { get; init; } = 1;
 
     /// <summary>
+    /// Gets the color of the short fibers of a fabric such as velvet, which shine on its edges. Black means that there is none.
+    /// </summary>
+    public Vector3 Sheen { get; init; }
+
+    public float SheenRoughness { get; init; }
+
+    /// <summary>
     /// Gets if the surface shows its color without any light.
     /// </summary>
     public bool IsUnlit { get; init; }
@@ -134,12 +143,22 @@ public sealed record ModelMaterial(string Name)
 
     public ModelImage? CoatNormalMap { get; init; }
 
+    public ModelImage? SheenColorMap { get; init; }
+
+    /// <summary>
+    /// Gets the image whose alpha tells where the fibers are ruffled. It is often the same as the one of their color.
+    /// </summary>
+    public ModelImage? SheenRoughMap { get; init; }
+
     public MapPlacement GetPlacement(MaterialMap map)
     {
         return Placements.GetValueOrDefault(map, MapPlacement.Default);
     }
 
     public IEnumerable<ModelImage> Images =>
-        new[] { BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap }
+        new[]
+            {
+                BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap, SheenColorMap, SheenRoughMap
+            }
             .OfType<ModelImage>().Distinct();
 }
