@@ -428,6 +428,8 @@ public sealed class ModelRenderer : IDisposable
         _effect.Parameters["ThinnestFilm"].SetValue(material.ThinnestFilm);
         _effect.Parameters["ThickestFilm"].SetValue(material.ThickestFilm);
         _effect.Parameters["Ior"].SetValue(material.Ior);
+        _effect.Parameters["Specular"].SetValue(material.Specular);
+        _effect.Parameters["SpecularColor"].SetValue(material.SpecularColor);
         _effect.Parameters["Transmission"].SetValue(material.Transmission);
         _effect.Parameters["Absorption"].SetValue(material.Absorption);
         _effect.Parameters["Leaf"].SetValue(material.Leaf);
@@ -457,8 +459,18 @@ public sealed class ModelRenderer : IDisposable
         SetMap(MaterialMap.Coat, material.CoatMap, _white);
         SetMap(MaterialMap.CoatRough, material.CoatRoughMap, _white);
         SetMap(MaterialMap.CoatNormal, material.CoatNormalMap, _flat);
-        SetMap(MaterialMap.SheenColor, material.SheenColorMap, _white);
-        SetMap(MaterialMap.SheenRough, material.SheenRoughMap, _white);
+        if (material.Sheen != Vector3.Zero)
+        {
+            SetMap(MaterialMap.SheenColor, material.SheenColorMap, _white);
+            SetMap(MaterialMap.SheenRough, material.SheenRoughMap, _white);
+        }
+        else
+        {
+            // uses the places of the fabric, because a pixel shader has no other one left
+            SetMap(MaterialMap.SpecularColor, material.SpecularColorMap, _white, MaterialMap.SheenColor);
+            SetMap(MaterialMap.Specular, material.SpecularMap, _white, MaterialMap.SheenRough);
+        }
+
         SetMap(MaterialMap.Film, material.FilmMap, _white);
         SetMap(MaterialMap.FilmThickness, material.FilmThicknessMap, _white);
         SetMap(MaterialMap.Transmission, material.TransmissionMap, _white);
@@ -473,8 +485,10 @@ public sealed class ModelRenderer : IDisposable
             var texture = hasTextures && image is not null ? _textures.GetValueOrDefault(image) : null;
             var placement = material.GetPlacement(map);
             _effect.Parameters[$"{slot ?? map}Map"].SetValue(texture ?? fallback);
-            _effect.Parameters[$"{map}Turn"].SetValue(placement.Turn);
-            _effect.Parameters[$"{map}Move"].SetValue(new Vector3(placement.Move, placement.IsSecond ? 1 : 0));
+            // moves with the setting of the place that it borrows, when it has none of its own
+            var setting = _effect.Parameters[$"{map}Turn"] is null ? slot : map;
+            _effect.Parameters[$"{setting}Turn"].SetValue(placement.Turn);
+            _effect.Parameters[$"{setting}Move"].SetValue(new Vector3(placement.Move, placement.IsSecond ? 1 : 0));
         }
     }
 

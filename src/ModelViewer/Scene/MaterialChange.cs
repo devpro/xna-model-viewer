@@ -32,7 +32,9 @@ public enum MaterialValue
     LeafColor,
     Scatter,
     ScatterColor,
-    ScatterDirection
+    ScatterDirection,
+    Specular,
+    SpecularColor
 }
 
 /// <summary>
@@ -89,7 +91,9 @@ public sealed record ValueChange(ModelMaterial Material, MaterialValue Value, Ke
             MaterialValue.LeafColor => current with { LeafColor = color },
             MaterialValue.Scatter => current with { Scatter = value.X },
             MaterialValue.ScatterColor => current with { ScatterColor = color },
-            _ => current with { ScatterDirection = value.X }
+            MaterialValue.ScatterDirection => current with { ScatterDirection = value.X },
+            MaterialValue.Specular => current with { Specular = value.X },
+            _ => current with { SpecularColor = color }
         };
     }
 }

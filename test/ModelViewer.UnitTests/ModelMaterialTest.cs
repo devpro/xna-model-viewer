@@ -211,6 +211,31 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsTheReflections()
+    {
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
+
+        var material = LoadGltf("""
+            "extensions": { "KHR_materials_specular": {
+              "specularFactor": 0.5, "specularTexture": { "index": 0 }, "specularColorFactor": [10, 1, 0.5], "specularColorTexture": { "index": 1 } } }
+            """);
+
+        (material.Specular, material.SpecularColor).Should().Be((0.5f, new Vector3(10, 1, 0.5f)));
+        new[] { material.SpecularMap, material.SpecularColorMap }.Select(image => Path.GetFileName(image!.Name)).Should().Equal("color.png", "surface.png");
+    }
+
+    [Theory]
+    [InlineData("\"KHR_materials_retroreflection\": { \"retroreflectionFactor\": 1 }", "*retroreflection*")]
+    [InlineData("\"KHR_materials_transmission\": { \"transmissionFactor\": 1 }, \"KHR_materials_specular\": { \"specularTexture\": { \"index\": 0 } }", "*image of the reflections*")]
+    public void Load_TellsWhichLayersAreNotShown(string extensions, string warning)
+    {
+        _folder.Write("color.png");
+
+        LoadGltfScene($"\"extensions\": {{ {extensions} }}").Warnings.Should().ContainSingle().Which.Should().Match(warning);
+    }
+
+    [Fact]
     public void Load_ReadsWhatScattersInside()
     {
         _folder.Write("color.png");
@@ -314,12 +339,17 @@ public sealed class ModelMaterialTest : IDisposable
 
     private ModelMaterial LoadGltf(string material)
     {
+        return LoadGltfScene(material).Parts[0].Material;
+    }
+
+    private ModelScene LoadGltfScene(string material)
+    {
         var positions = Convert.ToBase64String([.. new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }.SelectMany(BitConverter.GetBytes)]);
         var path = _folder.Write("model.gltf", $$"""
             {
               "asset": { "version": "2.0" },
               "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_materials_volume", "KHR_materials_ior", "KHR_materials_dispersion",
-                "KHR_materials_anisotropy", "KHR_materials_diffuse_transmission", "KHR_materials_scatter", "KHR_texture_transform"],
+                "KHR_materials_anisotropy", "KHR_materials_diffuse_transmission", "KHR_materials_scatter", "KHR_materials_specular", "KHR_materials_retroreflection", "KHR_texture_transform"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],
@@ -330,6 +360,6 @@ public sealed class ModelMaterialTest : IDisposable
               "materials": [{ {{material}} }]
             }
             """);
-        return ModelImporter.Load(path).Parts[0].Material;
+        return ModelImporter.Load(path);
     }
 }

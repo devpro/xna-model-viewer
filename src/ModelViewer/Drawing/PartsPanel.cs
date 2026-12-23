@@ -165,6 +165,13 @@ public sealed class PartsPanel
             yield return $"Glass {Measure(material.Transmission, material.TransmissionMap)}, bends the light by {material.Ior:G3}";
         }
 
+        if (material.Specular != 1 || material.SpecularColor != Vector3.One || (material.SpecularMap ?? material.SpecularColorMap) is not null)
+        {
+            yield return material.SpecularColor != Vector3.One || material.SpecularColorMap is not null
+                ? $"Reflects with its own color {Measure(material.Specular, material.SpecularMap)}"
+                : $"Reflects {Measure(material.Specular, material.SpecularMap)}";
+        }
+
         if (material.IsScattering)
         {
             yield return $"Scatters light inside, as skin or wax {Measure(material.Scatter, material.ScatterMap)}";

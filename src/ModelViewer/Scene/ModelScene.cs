@@ -34,6 +34,34 @@ public sealed record ModelPart(
     public bool IsSkinned => Bones.Length > 0;
 
     public IReadOnlyList<ModelMorph> Morphs { get; init; } = [];
+
+    /// <summary>
+    /// Repeats the part at many places of its node, as a file does for a forest made of one tree.
+    /// </summary>
+    public ModelPart Repeat(IReadOnlyList<Matrix> places)
+    {
+        // keeps the normals at a right angle when a copy is stretched on one axis. A flat copy has no inverse.
+        Matrix[] turns = [.. places.Select(place => place.Determinant() == 0 ? place : Matrix.Transpose(Matrix.Invert(place)))];
+        return this with
+        {
+            Vertices = [.. places.SelectMany((place, i) => Vertices.Select(vertex => vertex with
+            {
+                Position = Vector3.Transform(vertex.Position, place), Normal = Turn(vertex.Normal, turns[i])
+            }))],
+            Indices = [.. places.SelectMany((_, i) => Indices.Select(index => index + (i * Vertices.Length)))],
+            Morphs = [.. Morphs.Select(morph => morph with
+            {
+                Moves = [.. places.SelectMany(place => morph.Moves.Select(move => Vector3.TransformNormal(move, place)))],
+                NormalMoves = [.. turns.SelectMany(turn => morph.NormalMoves.Select(move => Vector3.TransformNormal(move, turn)))]
+            })]
+        };
+
+        static Vector3 Turn(Vector3 normal, Matrix turn)
+        {
+            var result = Vector3.TransformNormal(normal, turn);
+            return result.LengthSquared() > 0 ? Vector3.Normalize(result) : normal;
+        }
+    }
 }
 
 /// <summary>

@@ -43,6 +43,9 @@ public sealed class ModelImporter
     private const int SheenColorSlot = 0;
     private const int SheenRoughSlot = 1;
 
+    // stops before a file that asks for millions of copies fills the memory
+    private const int MostCopiedVertices = 2_000_000;
+
     private const string FilmExtension = "KHR_materials_iridescence";
 
     private const float Gamma = 2.2f;
@@ -112,8 +115,10 @@ public sealed class ModelImporter
             AddLayers(file, materials);
         }
 
+        var (nodes, visibility) = file is not null ? ReadNodes(file) : (null, []);
+        var copies = nodes is not null ? ReadCopies(nodes) : [];
         var parts = shown
-            .Select(entry => ReadPart(entry.Node, _scene.Meshes[entry.Mesh], materials))
+            .Select(entry => Repeat(ReadPart(entry.Node, _scene.Meshes[entry.Mesh], materials), copies.GetValueOrDefault(entry.Node)))
             .ToList();
         if (parts.Count == 0 && !_scene.HasAnimations)
         {
@@ -122,7 +127,6 @@ public sealed class ModelImporter
 
         var materialMoves = file is not null && _scene.HasAnimations ? GltfMaterialMoves.Read(file, materials, _warnings) : null;
         // comes before the scene, which takes the warnings as they are
-        var (nodes, visibility) = file is not null ? ReadNodes(file) : (null, []);
         var lamps = ReadLamps(nodes);
         var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select((animation, index) => ReadClip(animation, index, parts, materialMoves?.GetValueOrDefault(index) ?? [], visibility.ElementAtOrDefault(index) ?? []))], [.. _warnings.Distinct()])
         {
@@ -145,7 +149,7 @@ public sealed class ModelImporter
     {
         try
         {
-            return GltfFile.Open(_path, "KHR_materials_", "KHR_animation_pointer", GltfNodes.VisibilityExtension, "KHR_lights_punctual");
+            return GltfFile.Open(_path, "KHR_materials_", "KHR_animation_pointer", GltfNodes.VisibilityExtension, GltfNodes.CopiesExtension, "KHR_lights_punctual");
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException or OverflowException or ArgumentException)
         {
@@ -173,9 +177,40 @@ public sealed class ModelImporter
         // shows the whole model, because a damaged file can fail in many ways
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _warnings.Add($"What the file hides is not read: {exception.Message}");
+            _warnings.Add($"A part of the nodes is not read: {exception.Message}");
             return (null, []);
         }
+    }
+
+    private Dictionary<int, List<Matrix>> ReadCopies(GltfNodes nodes)
+    {
+        try
+        {
+            return nodes.ReadCopies();
+        }
+        // shows each part once, because a damaged file can fail in many ways
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _warnings.Add($"The copies of the parts are not read: {exception.Message}");
+            return [];
+        }
+    }
+
+    private ModelPart Repeat(ModelPart part, List<Matrix>? places)
+    {
+        // leaves out a part with bones, because they place it and not its node
+        if (places is null || part.IsSkinned)
+        {
+            return part;
+        }
+
+        var most = Math.Max(1, MostCopiedVertices / Math.Max(1, part.Vertices.Length));
+        if (places.Count > most)
+        {
+            _warnings.Add($"Only {most} of the {places.Count} copies of {part.Name} are shown");
+        }
+
+        return part.Repeat([.. places.Take(most)]);
     }
 
     /// <summary>
@@ -250,6 +285,7 @@ public sealed class ModelImporter
                 if (place >= 0 && place < materials.Count && GltfFile.Find(source, "extensions") is { } extensions)
                 {
                     materials[place] = AddLayers(file, materials[place], extensions);
+                    WarnAboutLayers(materials[place], extensions);
                 }
             }
         }
@@ -257,6 +293,20 @@ public sealed class ModelImporter
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _warnings.Add($"A part of the materials is not read: {exception.Message}");
+        }
+    }
+
+    private void WarnAboutLayers(ModelMaterial material, System.Text.Json.JsonElement extensions)
+    {
+        if (GltfFile.Find(extensions, "KHR_materials_retroreflection") is not null)
+        {
+            _warnings.Add("The material also asks for what is not shown: retroreflection");
+        }
+
+        // shares its place in the shader with the images of a fabric, which the other kinds of surface do not have
+        if ((material.SpecularMap ?? material.SpecularColorMap) is not null && (material.Sheen != Vector3.Zero || material.Transmission > 0 || material.Leaf > 0))
+        {
+            _warnings.Add($"The image of the reflections is not shown on {material.Name}");
         }
     }
 
@@ -290,6 +340,10 @@ public sealed class ModelImporter
             ScatterMap = ReadLayerMap("KHR_materials_scatter/scatterStrengthTexture", MaterialMap.Scatter),
             ScatterColor = ReadColor("KHR_materials_scatter/multiscatterColorFactor"),
             ScatterColorMap = ReadLayerMap("KHR_materials_scatter/multiscatterColorTexture", MaterialMap.ScatterColor),
+            Specular = ReadNumber("KHR_materials_specular/specularFactor", 1),
+            SpecularMap = ReadLayerMap("KHR_materials_specular/specularTexture", MaterialMap.Specular),
+            SpecularColor = ReadColor("KHR_materials_specular/specularColorFactor"),
+            SpecularColorMap = ReadLayerMap("KHR_materials_specular/specularColorTexture", MaterialMap.SpecularColor),
             // stays inside the limits, where the formula would divide by zero
             ScatterDirection = Math.Clamp(ReadNumber("KHR_materials_scatter/scatterAnisotropy", 0), -0.999f, 0.999f),
             Placements = placements

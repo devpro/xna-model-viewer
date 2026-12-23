@@ -1,14 +1,18 @@
 using System.Text.Json;
+using Microsoft.Xna.Framework;
 using ModelViewer.Scene;
 
 namespace ModelViewer.Loading;
 
 /// <summary>
-/// Reads what a glTF file tells about its nodes and Assimp leaves out: which ones are hidden (KHR_node_visibility), and all the ones that have a lamp.
+/// Reads what a glTF file tells about its nodes and Assimp leaves out: which ones are hidden (KHR_node_visibility),
+/// the ones that show many copies of their parts (EXT_mesh_gpu_instancing), and all the ones that have a lamp.
 /// </summary>
 public sealed class GltfNodes
 {
     public const string VisibilityExtension = "KHR_node_visibility";
+
+    public const string CopiesExtension = "EXT_mesh_gpu_instancing";
 
     private const string VisibilityPath = $"extensions/{VisibilityExtension}/visible";
 
@@ -81,6 +85,46 @@ public sealed class GltfNodes
         return lamp is null ? [place] : _places.Where(node => GetLamp(node.Key) == lamp).Select(node => node.Value);
 
         int? GetLamp(int node) => GltfFile.Find(GetNode(node), "extensions/KHR_lights_punctual/light")?.GetInt32();
+    }
+
+    /// <summary>
+    /// Gives where the copies of the parts go, in the space of their node, by the place of this node.
+    /// </summary>
+    public Dictionary<int, List<Matrix>> ReadCopies()
+    {
+        var result = new Dictionary<int, List<Matrix>>();
+        foreach (var (index, place) in _places)
+        {
+            if (GltfFile.Find(GetNode(index), $"extensions/{CopiesExtension}/attributes") is { } attributes)
+            {
+                result[place] = ReadCopies(attributes);
+            }
+        }
+
+        return result;
+    }
+
+    private List<Matrix> ReadCopies(JsonElement attributes)
+    {
+        var (moves, turns, sizes) = (Read("TRANSLATION"), Read("ROTATION"), Read("SCALE"));
+        var count = new[] { moves, turns, sizes }.Max(values => values?.Count ?? 0);
+        if (count == 0 || new[] { moves, turns, sizes }.Any(values => values is not null && values.Count != count))
+        {
+            throw new InvalidDataException("the copies have no place each");
+        }
+
+        return [.. Enumerable.Range(0, count).Select(i =>
+        {
+            var turn = turns?[i] ?? Vector4.UnitW;
+            var rotation = turn.LengthSquared() > 0 ? Quaternion.Normalize(new Quaternion(turn)) : Quaternion.Identity;
+            var copy = Matrix.CreateScale(ToVector3(sizes?[i] ?? Vector4.One)) * Matrix.CreateFromQuaternion(rotation)
+                       * Matrix.CreateTranslation(ToVector3(moves?[i] ?? Vector4.Zero));
+            return Matrix.ToFloatArray(copy).All(float.IsFinite) ? copy : throw new InvalidDataException("a copy has a place that is not valid");
+        })];
+
+        List<Vector4>? Read(string name) => GltfFile.Find(attributes, name) is { } accessor ? _file.ReadAccessor(accessor.GetInt32()) : null;
+
+        static Vector3 ToVector3(Vector4 value) => new(value.X, value.Y, value.Z);
     }
 
     /// <summary>

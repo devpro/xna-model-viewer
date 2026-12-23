@@ -43,7 +43,9 @@ public enum MaterialMap
     Leaf,
     LeafColor,
     Scatter,
-    ScatterColor
+    ScatterColor,
+    Specular,
+    SpecularColor
 }
 
 /// <summary>
@@ -181,6 +183,13 @@ public sealed record ModelMaterial(string Name)
     public Vector3 LeafColor { get; init; } = Vector3.One;
 
     /// <summary>
+    /// Gets how strong the reflections are on what is not metal, then their color.
+    /// </summary>
+    public float Specular { get; init; } = 1;
+
+    public Vector3 SpecularColor { get; init; } = Vector3.One;
+
+    /// <summary>
     /// Gets how much of the light that goes in is scattered inside, as in skin, wax or milk. It needs a transmission too.
     /// </summary>
     public float Scatter { get; init; }
@@ -294,6 +303,13 @@ public sealed record ModelMaterial(string Name)
     public ModelImage? ScatterColorMap { get; init; }
 
     /// <summary>
+    /// Gets the image whose alpha channel tells how strong the reflections are.
+    /// </summary>
+    public ModelImage? SpecularMap { get; init; }
+
+    public ModelImage? SpecularColorMap { get; init; }
+
+    /// <summary>
     /// Gets the image whose red and green channels hold the direction of the lines, and the blue one how deep they are.
     /// </summary>
     public ModelImage? AnisotropyMap { get; init; }
@@ -307,7 +323,8 @@ public sealed record ModelMaterial(string Name)
         new[]
             {
                 BaseMap, MetalMap, RoughMap, NormalMap, OcclusionMap, EmissiveMap, OpacityMap, CoatMap, CoatRoughMap, CoatNormalMap, SheenColorMap, SheenRoughMap,
-                FilmMap, FilmThicknessMap, TransmissionMap, ThicknessMap, AnisotropyMap, LeafMap, LeafColorMap, ScatterMap, ScatterColorMap
+                FilmMap, FilmThicknessMap, TransmissionMap, ThicknessMap, AnisotropyMap, LeafMap, LeafColorMap, ScatterMap, ScatterColorMap,
+                SpecularMap, SpecularColorMap
             }
             .OfType<ModelImage>().Distinct();
 

@@ -104,8 +104,9 @@ Another glass behind it is not seen through it.
 Brushed metal stretches the highlights along its lines (anisotropy).
 Leaves, paper and thin porcelain glow when a lamp is behind them (diffuse transmission).
 Skin, wax and milky glass take the color of the light that is scattered inside them (`KHR_materials_scatter`, which is still a draft).
-What glows by itself is limited, so that it never dazzles in a dark room.
+What is not metal can have reflections with their own strength and color (specular).
+What glows by itself is limited, and the light close to a lamp too, so that they never dazzle in a dark room.
 The lamps of a file are off at first, and the viewer adjusts their strength, as the exposure of a camera does. Up to eight of them are shown.
 
-These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the reflections of glTF that have their own color or strength (specular).
+These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the surfaces of glTF that send the light back to where it comes from, as a road sign does (retroreflection).
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).

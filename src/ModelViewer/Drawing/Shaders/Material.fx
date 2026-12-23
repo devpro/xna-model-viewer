@@ -67,6 +67,9 @@ float ThinnestFilm;
 float ThickestFilm;
 // is how much the surface bends the light, which also tells how much it reflects
 float Ior;
+// is how strong the reflections are on what is not metal, then their color
+float Specular;
+float3 SpecularColor;
 // is how much light goes through the surface, how far it goes inside, then what each unit of the way takes from it
 float Transmission;
 float Thickness;
@@ -350,6 +353,14 @@ float3 GetAmbient(float3 n)
     return max(light, 0) * Room;
 }
 
+// Lets a light grow without a limit up to a start, then slowly by a last part, and keeps its color.
+float3 LimitLight(float3 light, float start, float last)
+{
+    float peak = max(light.r, max(light.g, light.b));
+    float over = max(peak - start, 0);
+    return light * (min(peak, start) + last * over / (over + 4)) / max(peak, 0.00001);
+}
+
 // Gives the direction of a lamp from a point, and the light that this point gets from it.
 float3 GetLamp(float index, float3 position, out float3 direction)
 {
@@ -372,11 +383,13 @@ float3 GetLamp(float index, float3 position, out float3 direction)
     float distance = max(length(way), 0.00001);
     direction = way / distance;
     float beam = saturate((dot(-direction, target.xyz) - target.w) * fade.w);
-    return color * beam * beam / max(fade.x + (fade.y + fade.z * distance) * distance, 0.000001);
+    color *= beam * beam / max(fade.x + (fade.y + fade.z * distance) * distance, 0.000001);
+    // starts above the lamps of the viewer, because only a lamp of a file can be close enough to a surface to dazzle
+    return LimitLight(color, 4, 2);
 }
 
 // Adds one lamp, with the usual formula of games (Cook-Torrance with GGX).
-float3 AddLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 diffuse, float3 mirror, float roughness)
+float3 AddLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 diffuse, float3 mirror, float edge, float roughness)
 {
     float3 halfway = normalize(lamp + eye);
     float normalLamp = saturate(dot(normal, lamp));
@@ -391,14 +404,14 @@ float3 AddLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 
     // how many of them are not hidden by the others
     float shadow = 0.5 / max(lerp(2 * normalLamp * normalEye, normalLamp + normalEye, alpha), 0.001);
     // everything reflects more at a low angle, like a lake far away
-    float3 fresnel = mirror + (1 - mirror) * pow(1 - saturate(dot(eye, halfway)), 5);
+    float3 fresnel = mirror + (edge - mirror) * pow(1 - saturate(dot(eye, halfway)), 5);
 
     return (diffuse * (1 - fresnel) / PI + fresnel * distribution * shadow) * lampColor * normalLamp;
 }
 
 // Adds one lamp on a brushed surface, whose tiny lines stretch the highlight across them.
 // Does the same as AddLamp, with a roughness along the lines and another one across them.
-float3 AddBrushedLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 diffuse, float3 mirror, float3 along, float3 across, float2 alpha)
+float3 AddBrushedLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, float3 diffuse, float3 mirror, float edge, float3 along, float3 across, float2 alpha)
 {
     float3 halfway = normalize(lamp + eye);
     float normalLamp = saturate(dot(normal, lamp));
@@ -411,18 +424,18 @@ float3 AddBrushedLamp(float3 lamp, float3 lampColor, float3 normal, float3 eye, 
     float lampSide = normalEye * length(float3(alpha.x * dot(along, lamp), alpha.y * dot(across, lamp), normalLamp));
     float eyeSide = normalLamp * length(float3(alpha.x * dot(along, eye), alpha.y * dot(across, eye), normalEye));
     float shadow = 0.5 / max(lampSide + eyeSide, 0.001);
-    float3 fresnel = mirror + (1 - mirror) * pow(1 - saturate(dot(eye, halfway)), 5);
+    float3 fresnel = mirror + (edge - mirror) * pow(1 - saturate(dot(eye, halfway)), 5);
 
     return (diffuse * (1 - fresnel) / PI + fresnel * distribution * shadow) * lampColor * normalLamp;
 }
 
 // Reflects the environment, with the approximation of Brian Karis instead of a precomputed table.
-float3 ReflectEnvironment(float3 mirror, float roughness, float normalEye)
+float3 ReflectEnvironment(float3 mirror, float edge, float roughness, float normalEye)
 {
     float4 r = roughness * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
     float a = min(r.x * r.x, exp2(-9.28 * normalEye)) * r.x + r.y;
     float2 scale = float2(-1.04, 1.04) * a + r.zw;
-    return mirror * scale.x + scale.y;
+    return mirror * scale.x + edge * scale.y;
 }
 
 // Brings bright light back to what a screen can show, and leaves the other colors as they are.
@@ -439,15 +452,6 @@ float3 MapTone(float3 color)
     float3 bright = color * newPeak / max(peak, 0.001);
     float white = 1 - 1 / (0.15 * (peak - newPeak) + 1);
     return peak < start ? color : lerp(bright, newPeak.xxx, white);
-}
-
-// Limits what glows by itself, because a file can ask for a light of 1,500, which dazzles in a dark room.
-// Changes nothing up to 1, then goes slowly to 1.5, so that a stronger light still looks stronger.
-float3 LimitGlow(float3 glow)
-{
-    float peak = max(glow.r, max(glow.g, glow.b));
-    float over = max(peak - 1, 0);
-    return glow * (1 + 0.5 * over / (over + 4)) / max(peak, 1);
 }
 
 // Tells how much of the main lamp reaches a point, from 0 in the shadow to 1 in the light.
@@ -617,7 +621,7 @@ static const float3 CoatMirror = float3(0.04, 0.04, 0.04);
 float3 AddCoat(float3 under, float coat, float roughness, float3 lamps, float3 normal, float3 eye, float occlusion)
 {
     float normalEye = saturate(dot(normal, eye));
-    float3 light = lamps + ReflectEnvironment(CoatMirror, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
+    float3 light = lamps + ReflectEnvironment(CoatMirror, 1, roughness, normalEye) * GetReflection(reflect(-eye, normal), roughness) * occlusion;
     float lost = 0.04 + 0.96 * pow(1 - normalEye, 5);
     return under * (1 - coat * lost) + light * coat;
 }
@@ -687,7 +691,26 @@ float4 Shade(PixelInput input, int kind)
 
     // metal reflects with its color and scatters nothing, the rest reflects about 4 % in white and scatters its color
     float3 diffuse = base * (1 - metallic);
-    float3 mirror = lerp(pow((Ior - 1) / (Ior + 1), 2).xxx, base, metallic);
+    float specular = Specular;
+    float3 specularColor = SpecularColor;
+    float3 fibers = 0;
+    float fiberRoughness = 1;
+    if (kind == SOLID)
+    {
+        // reads the fibers of a fabric, or the reflections of a surface without fibers, which share their places
+        float3 colorImage = ToLinear(tex2D(SheenColorSampler, PlaceMap(input.Uv, SheenColorTurn, SheenColorMove)).rgb);
+        float strengthImage = tex2D(SheenRoughSampler, PlaceMap(input.Uv, SheenRoughTurn, SheenRoughMove)).a;
+        bool hasFibers = Sheen.r + Sheen.g + Sheen.b > 0;
+        fibers = Sheen * colorImage;
+        // keeps the formulas away from the smooth fibers, where they are not valid
+        fiberRoughness = clamp(SheenRoughness * strengthImage, 0.07, 1);
+        specular *= hasFibers ? 1 : strengthImage;
+        specularColor *= hasFibers ? 1 : colorImage;
+    }
+
+    float3 mirror = lerp(min(pow((Ior - 1) / (Ior + 1), 2) * specularColor, 1) * specular, base, metallic);
+    // is what it reflects at a low angle, where all the surfaces are white mirrors
+    float edge = lerp(specular, 1, metallic);
 
     // 2. and 3. what light does it get, and how much reaches the eye?
     float normalEye = saturate(dot(normal, eye));
@@ -703,7 +726,7 @@ float4 Shade(PixelInput input, int kind)
         diffuse *= 1 - film * max(filmMirror.r, max(filmMirror.g, filmMirror.b));
     }
 
-    float3 reflected = ReflectEnvironment(mirror, roughness, normalEye);
+    float3 reflected = ReflectEnvironment(mirror, edge, roughness, normalEye);
     float3 through = 0;
     // is what comes out on the other side of a leaf, or of something that scatters the light inside
     float3 leaf = 0;
@@ -764,15 +787,6 @@ float4 Shade(PixelInput input, int kind)
         coatRoughness = clamp(CoatRoughness * tex2D(CoatRoughSampler, PlaceMap(input.Uv, CoatRoughTurn, CoatRoughMove)).g, 0.045, 1);
     }
 
-    float3 fibers = 0;
-    float fiberRoughness = 1;
-    if (kind == SOLID)
-    {
-        fibers = Sheen * ToLinear(tex2D(SheenColorSampler, PlaceMap(input.Uv, SheenColorTurn, SheenColorMove)).rgb);
-        // keeps the formulas away from the smooth fibers, where they are not valid
-        fiberRoughness = clamp(SheenRoughness * tex2D(SheenRoughSampler, PlaceMap(input.Uv, SheenRoughTurn, SheenRoughMove)).a, 0.07, 1);
-    }
-
     // splits the scattered light of a leaf: a part comes back, and a part comes out on the other side
     if (kind == LEAF)
     {
@@ -797,11 +811,11 @@ float4 Shade(PixelInput input, int kind)
             [branch]
             if (isBrushed)
             {
-                light += AddBrushedLamp(lamp, color, normal, eye, diffuse, mirror, along, across, spread);
+                light += AddBrushedLamp(lamp, color, normal, eye, diffuse, mirror, edge, along, across, spread);
             }
             else
             {
-                light += AddLamp(lamp, color, normal, eye, diffuse, mirror, roughness);
+                light += AddLamp(lamp, color, normal, eye, diffuse, mirror, edge, roughness);
             }
 
             if (kind == SOLID)
@@ -831,7 +845,7 @@ float4 Shade(PixelInput input, int kind)
                 [branch]
                 if (Coat > 0)
                 {
-                    coatLight += AddLamp(lamp, color, coatNormal, eye, float3(0, 0, 0), CoatMirror, coatRoughness);
+                    coatLight += AddLamp(lamp, color, coatNormal, eye, float3(0, 0, 0), CoatMirror, 1, coatRoughness);
                 }
             }
         }
@@ -844,7 +858,8 @@ float4 Shade(PixelInput input, int kind)
         light = AddSheen(light, fibers, fiberRoughness, fiberLight, normal, eye, occlusion);
     }
 
-    light += LimitGlow(emissive);
+    // limits what glows by itself, because a file can ask for a light of 1,500, which dazzles in a dark room
+    light += LimitLight(emissive, 1, 0.5);
     if (kind != SKIN)
     {
         light = AddCoat(light, coat, coatRoughness, coatLight, coatNormal, eye, occlusion);

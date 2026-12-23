@@ -66,7 +66,7 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 
 ## Roadmap
 
-1. Draw the other extra layers of glTF, such as the reflections that have their own color or strength (specular).
+1. Draw the other extra layers of glTF, such as the light that a road sign sends back to where it comes from (retroreflection).
 
 ## Inspirations
 

@@ -18,6 +18,7 @@ public sealed class GltfMaterialMoves
     private const string AnisotropyExtension = "extensions/KHR_materials_anisotropy";
     private const string LeafExtension = "extensions/KHR_materials_diffuse_transmission";
     private const string ScatterExtension = "extensions/KHR_materials_scatter";
+    private const string SpecularExtension = "extensions/KHR_materials_specular";
     private const string TransmissionExtension = "extensions/KHR_materials_transmission";
     private const string StrengthPath = "extensions/KHR_materials_emissive_strength/emissiveStrength";
 
@@ -52,7 +53,9 @@ public sealed class GltfMaterialMoves
         [$"{LeafExtension}/diffuseTransmissionColorFactor"] = MaterialValue.LeafColor,
         [$"{ScatterExtension}/scatterStrengthFactor"] = MaterialValue.Scatter,
         [$"{ScatterExtension}/multiscatterColorFactor"] = MaterialValue.ScatterColor,
-        [$"{ScatterExtension}/scatterAnisotropy"] = MaterialValue.ScatterDirection
+        [$"{ScatterExtension}/scatterAnisotropy"] = MaterialValue.ScatterDirection,
+        [$"{SpecularExtension}/specularFactor"] = MaterialValue.Specular,
+        [$"{SpecularExtension}/specularColorFactor"] = MaterialValue.SpecularColor
     };
 
     private static readonly Dictionary<string, MaterialMap[]> s_maps = new()
@@ -75,7 +78,9 @@ public sealed class GltfMaterialMoves
         [$"{LeafExtension}/diffuseTransmissionTexture"] = [MaterialMap.Leaf],
         [$"{LeafExtension}/diffuseTransmissionColorTexture"] = [MaterialMap.LeafColor],
         [$"{ScatterExtension}/scatterStrengthTexture"] = [MaterialMap.Scatter],
-        [$"{ScatterExtension}/multiscatterColorTexture"] = [MaterialMap.ScatterColor]
+        [$"{ScatterExtension}/multiscatterColorTexture"] = [MaterialMap.ScatterColor],
+        [$"{SpecularExtension}/specularTexture"] = [MaterialMap.Specular],
+        [$"{SpecularExtension}/specularColorTexture"] = [MaterialMap.SpecularColor]
     };
 
     private readonly GltfFile _file;
