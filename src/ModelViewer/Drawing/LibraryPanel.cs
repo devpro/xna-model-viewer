@@ -19,6 +19,7 @@ public static class LibraryPanel
     private const int Margin = 12;
     private const int RowHeight = 20;
     private const int TitleHeight = 32;
+    private const int SearchHeight = 34;
 
     private static readonly Color s_selected = new(255, 196, 64);
 
@@ -28,6 +29,11 @@ public static class LibraryPanel
     public static int GetFirstRow(int selected, int count, int visible)
     {
         return Math.Clamp(selected - (visible / 2), 0, Math.Max(0, count - visible));
+    }
+
+    public static bool IsOverSearch(Point point)
+    {
+        return point.X >= 0 && point.X < Width && point.Y >= 0 && point.Y < SearchHeight;
     }
 
     /// <summary>
@@ -46,16 +52,18 @@ public static class LibraryPanel
             : null;
     }
 
-    public static void Draw(Hud hud, ModelLibrary library, int height)
+    public static void Draw(Hud hud, ModelLibrary library, bool isTyping, int height)
     {
+        hud.Rectangle(0, 0, Width, height, Color.Black * 0.35f);
+        DrawSearch(hud, library.Filter, isTyping);
         if (library.Pack is not { } current)
         {
+            hud.Text("No match", Margin, SearchHeight + Margin, Color.LightGray);
             return;
         }
 
         var (packs, models) = Arrange(library, height);
-        hud.Rectangle(0, 0, Width, height, Color.Black * 0.35f);
-        DrawTitle(hud, $"Library: {library.Packs.Count} packs", packs);
+        DrawTitle(hud, library.Filter.Length > 0 ? $"Found: {library.Packs.Sum(pack => pack.Files.Count)} models" : $"Library: {library.Packs.Count} packs", packs);
         DrawRows(hud, packs, i => library.Packs[i].Name, i => $"{library.Packs[i].Files.Count}");
         DrawTitle(hud, $"{current.Name}: {current.Files.Count} models", models);
         DrawRows(hud, models, i => Path.GetFileName(current.Files[i]), _ => "");
@@ -70,11 +78,22 @@ public static class LibraryPanel
     private static (Section Packs, Section Models) Arrange(ModelLibrary library, int height)
     {
         // gives the packs half of the panel at most, so that the models always have room
-        var visiblePacks = Math.Clamp(((height / 2) - TitleHeight) / RowHeight, 1, Math.Max(1, library.Packs.Count));
-        var packs = new Section(TitleHeight, visiblePacks, library.PackIndex, library.Packs.Count);
+        var visiblePacks = Math.Clamp(((height / 2) - SearchHeight - TitleHeight) / RowHeight, 1, Math.Max(1, library.Packs.Count));
+        var packs = new Section(SearchHeight + TitleHeight, visiblePacks, library.PackIndex, library.Packs.Count);
         var top = packs.Bottom + TitleHeight + 8;
         var models = new Section(top, Math.Max(1, (height - top) / RowHeight), library.FileIndex, library.Pack?.Files.Count ?? 0);
         return (packs, models);
+    }
+
+    private static void DrawSearch(Hud hud, string filter, bool isTyping)
+    {
+        hud.Rectangle(8, 6, Width - 16, SearchHeight - 10, isTyping ? s_selected : new Color(90, 90, 94));
+        hud.Rectangle(10, 8, Width - 20, SearchHeight - 14, new Color(24, 22, 22));
+        // shows the end of a long text, where the letters are added
+        var length = Hud.CountCharacters(Width - 40, TextScale) - 1;
+        var text = filter.Length > length ? filter[^length..] : filter;
+        var isHint = filter.Length == 0 && !isTyping;
+        hud.Text(isHint ? "F: find a model" : isTyping ? $"{text}_" : text, 16, 11, isHint ? Color.Gray : s_selected);
     }
 
     private static void DrawTitle(Hud hud, string text, Section section)

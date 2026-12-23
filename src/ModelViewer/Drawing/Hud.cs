@@ -57,6 +57,11 @@ public sealed class Hud : IDisposable
     /// </summary>
     public int Scale => Math.Max(1, _spriteBatch.GraphicsDevice.Viewport.Height / DesignHeight);
 
+    /// <summary>
+    /// Gets or sets the color that white takes. Everything on the HUD is dimmed by it.
+    /// </summary>
+    public Color Tint { get; set; } = Color.White;
+
     public static int Measure(string text, int scale)
     {
         return ((text.Length * Advance) - 1) * scale;
@@ -90,7 +95,7 @@ public sealed class Hud : IDisposable
 
     public void Rectangle(float x, float y, float width, float height, Color color)
     {
-        _spriteBatch.Draw(_pixel, new Vector2(x, y), null, color, 0, Vector2.Zero, new Vector2(width, height), SpriteEffects.None, 0);
+        _spriteBatch.Draw(_pixel, new Vector2(x, y), null, Dim(color), 0, Vector2.Zero, new Vector2(width, height), SpriteEffects.None, 0);
     }
 
     public void Text(string text, float x, float y, Color color, int scale = 2)
@@ -115,13 +120,18 @@ public sealed class Hud : IDisposable
         _font.Dispose();
     }
 
+    private Color Dim(Color color)
+    {
+        return new Color(color.R * Tint.R / 255, color.G * Tint.G / 255, color.B * Tint.B / 255, color.A);
+    }
+
     private void WriteText(string text, float x, float y, Color color, int scale)
     {
         foreach (var character in text.ToUpperInvariant())
         {
             var glyph = character is >= FirstGlyph and <= LastGlyph ? character : '?';
             var source = new Rectangle((glyph - FirstGlyph) * GlyphWidth, 0, GlyphWidth, GlyphHeight);
-            _spriteBatch.Draw(_font, new Vector2(x, y), source, color, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
+            _spriteBatch.Draw(_font, new Vector2(x, y), source, Dim(color), 0, Vector2.Zero, scale, SpriteEffects.None, 0);
             x += Advance * scale;
         }
     }

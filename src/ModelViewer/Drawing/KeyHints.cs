@@ -21,7 +21,10 @@ public static class KeyHints
     private const int Margin = 12;
 
     private static readonly Color s_lit = new(255, 196, 64);
-    private static readonly Color s_cap = new(226, 230, 238);
+    // keeps the caps dark, because there are many of them and they would be the brightest thing on the screen
+    private static readonly Color s_cap = new(74, 74, 78);
+    private static readonly Color s_capText = new(240, 240, 240);
+    private static readonly Color s_litText = new(30, 26, 22);
 
     /// <summary>
     /// Shares the hints between rows that fit in a width.
@@ -93,7 +96,7 @@ public static class KeyHints
         var push = hint.IsLit ? 2 : 0;
         hud.Rectangle(x, y + 3, width, CapHeight, new Color(color.ToVector3() * 0.5f));
         hud.Rectangle(x, y + push, width, CapHeight - 1, color);
-        hud.PlainText(hint.Key, x + ((width - Hud.Measure(hint.Key, TextScale)) / 2), y + push + 5, new Color(30, 34, 42), TextScale);
+        hud.PlainText(hint.Key, x + ((width - Hud.Measure(hint.Key, TextScale)) / 2), y + push + 5, hint.IsLit ? s_litText : s_capText, TextScale);
         hud.Text(hint.Action, x + width + Gap, y + 6, hint.IsLit ? s_lit : Color.White, TextScale);
     }
 }

@@ -51,6 +51,36 @@ public sealed class ModelLibraryTest : IDisposable
     }
 
     [Fact]
+    public void SetFilter_SearchesEveryPack()
+    {
+        _folder.Write("Dungeon/sword_shield.glb");
+        _folder.Write("Dungeon/barrel.glb");
+        _folder.Write("Knights/Sword_Long.glb");
+        _folder.Write("Knights/helmet.glb");
+        var library = ModelLibrary.Open(_folder.Path);
+        library.MovePack(1);
+        library.Move(1);
+        library.Current.Should().EndWith("Sword_Long.glb");
+
+        library.SetFilter("SWORD");
+        library.Packs.Select(pack => pack.Files.Count).Should().Equal(1, 1);
+        library.Current.Should().EndWith("Sword_Long.glb", "the selected model still matches");
+
+        library.SetFilter("sword dungeon");
+        library.Current.Should().EndWith("sword_shield.glb", "the name of the pack counts too");
+
+        library.SetFilter("dragon");
+        library.Current.Should().BeNull();
+        library.IsEmpty.Should().BeFalse();
+        library.Move(1);
+        library.MovePack(1);
+
+        library.SetFilter("");
+        library.Packs.Sum(pack => pack.Files.Count).Should().Be(4);
+        library.Current.Should().EndWith("sword_shield.glb", "a filter without result does not lose the model");
+    }
+
+    [Fact]
     public void OpenDefault_FindsTheLibraryAboveTheProgram()
     {
         _folder.Write("repository/.git/HEAD");

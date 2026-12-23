@@ -18,7 +18,7 @@ public enum MaterialChannel
     Emission
 }
 
-public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialChannel Channel);
+public sealed record RenderOptions(bool IsWireframe, bool HasTextures, MaterialChannel Channel, Vector3 Light);
 
 /// <summary>
 /// Holds one model on the graphics card and draws it with the shader Material.fx.
@@ -27,15 +27,14 @@ public sealed class ModelRenderer : IDisposable
 {
     private const int MapCount = 7;
 
-    // reads a few images at a time, because a large one takes 64 MB once it is decoded
-    private const int ImagesAtOnce = 8;
-
     private readonly GraphicsDevice _device;
     private readonly Effect _effect;
     private readonly Texture2D _white;
     private readonly Texture2D _flat;
-    private readonly List<PartBuffers> _solidParts;
-    private readonly List<PartBuffers> _blendedParts;
+    private readonly SpriteBatch _spriteBatch;
+    private readonly Queue<ModelPart> _missingParts;
+    private readonly List<PartBuffers> _solidParts = [];
+    private readonly List<PartBuffers> _blendedParts = [];
     private readonly Dictionary<ModelImage, Texture2D> _textures = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ModelImage> _cutouts = new(ReferenceEqualityComparer.Instance);
     private readonly List<string> _warnings = [];
@@ -45,21 +44,50 @@ public sealed class ModelRenderer : IDisposable
     public ModelRenderer(GraphicsDevice device, ModelScene scene)
     {
         _device = device;
+        Scene = scene;
+        _missingParts = new Queue<ModelPart>(scene.Parts);
+        _spriteBatch = new SpriteBatch(device);
         _effect = new Effect(device, ReadShader());
         _white = CreatePixel(device, Color.White);
         // points straight out of the surface
         _flat = CreatePixel(device, new Color(128, 128, 255));
-        LoadTextures(scene.Parts.SelectMany(part => part.Material.Images).Distinct(ReferenceEqualityComparer.Instance).Cast<ModelImage>());
-
-        var parts = scene.Parts.ToLookup(part => part.Material.AlphaMode == AlphaMode.Blend);
-        _solidParts = [.. parts[false].Select(part => new PartBuffers(device, part))];
-        _blendedParts = [.. parts[true].Select(part => new PartBuffers(device, part))];
     }
+
+    public ModelScene Scene { get; }
 
     /// <summary>
     /// Gets the images that the graphics card could not take.
     /// </summary>
     public IReadOnlyList<string> Warnings => _warnings;
+
+    public void AddImage(LoadedImage image)
+    {
+        if (image.Pixels is not { } pixels)
+        {
+            _warnings.Add(image.Error!);
+            return;
+        }
+
+        _textures[image.Source] = TextureLoader.Upload(_device, _spriteBatch, pixels);
+        if (pixels.IsCutout)
+        {
+            _cutouts.Add(image.Source);
+        }
+    }
+
+    /// <summary>
+    /// Puts the next part on the graphics card, or tells that there is none left.
+    /// </summary>
+    public bool AddPart()
+    {
+        if (!_missingParts.TryDequeue(out var part))
+        {
+            return false;
+        }
+
+        (part.Material.AlphaMode == AlphaMode.Blend ? _blendedParts : _solidParts).Add(new PartBuffers(_device, part));
+        return true;
+    }
 
     public void Draw(Matrix[] nodes, Matrix world, Matrix view, Matrix projection, RenderOptions options)
     {
@@ -72,6 +100,7 @@ public sealed class ModelRenderer : IDisposable
 
         _effect.Parameters["EyePosition"].SetValue(eye);
         _effect.Parameters["Channel"].SetValue((float)options.Channel);
+        _effect.Parameters["Light"].SetValue(options.Light);
 
         _device.DepthStencilState = DepthStencilState.Default;
         _device.BlendState = BlendState.Opaque;
@@ -92,6 +121,7 @@ public sealed class ModelRenderer : IDisposable
     public void Dispose()
     {
         _effect.Dispose();
+        _spriteBatch.Dispose();
         _white.Dispose();
         _flat.Dispose();
         _solid.Dispose();
@@ -173,41 +203,6 @@ public sealed class ModelRenderer : IDisposable
         {
             var texture = hasTextures && map is not null ? _textures.GetValueOrDefault(map) : null;
             _effect.Parameters[name].SetValue(texture ?? fallback);
-        }
-    }
-
-    private void LoadTextures(IEnumerable<ModelImage> images)
-    {
-        using var spriteBatch = new SpriteBatch(_device);
-        foreach (var group in images.Chunk(ImagesAtOnce))
-        {
-            var decoded = new DecodedImage?[group.Length];
-            var errors = new string?[group.Length];
-            Parallel.For(0, group.Length, i =>
-            {
-                try
-                {
-                    decoded[i] = TextureLoader.Decode(group[i]);
-                }
-                catch (Exception exception)
-                {
-                    // shows the model without this image, because the decoder throws many kinds of exception on a file it does not know
-                    errors[i] = $"Texture not read: {Path.GetFileName(group[i].Name)} ({exception.Message})";
-                }
-            });
-            _warnings.AddRange(errors.OfType<string>());
-
-            for (var i = 0; i < group.Length; i++)
-            {
-                if (decoded[i] is { } image)
-                {
-                    _textures[group[i]] = TextureLoader.Upload(_device, spriteBatch, image);
-                    if (image.IsCutout)
-                    {
-                        _cutouts.Add(group[i]);
-                    }
-                }
-            }
         }
     }
 

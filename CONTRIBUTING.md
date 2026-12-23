@@ -65,14 +65,12 @@ dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing
 
 ## Roadmap
 
-1. Load in the background, so that a large file does not freeze the window.
-2. Search in the library.
-3. Read DDS images, which most games of the XNA years use.
-4. List the parts and the materials, and hide a part with a click.
-5. Add a time bar and a speed for the animations.
-6. Reflect a real photo instead of the formulas of the shader, and add shadows.
-7. Play morph targets, for faces.
-8. Load animations from other files, as many packs keep them apart from the character.
+1. Read DDS images, which most games of the XNA years use.
+2. List the parts and the materials, and hide a part with a click.
+3. Add a time bar and a speed for the animations.
+4. Reflect a real photo instead of the formulas of the shader, and add shadows.
+5. Play morph targets, for faces.
+6. Load animations from other files, as many packs keep them apart from the character.
 
 ## Inspirations
 

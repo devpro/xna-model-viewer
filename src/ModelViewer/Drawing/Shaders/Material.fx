@@ -25,6 +25,8 @@ float OcclusionStrength;
 float AlphaCutoff;
 // is 1 to show the color without any light
 float Unlit;
+// is the strength and the color of the light of the room, so that the eyes choose how bright it is
+float3 Light;
 // selects one ingredient to show, or 0 for the whole
 float Channel;
 
@@ -220,15 +222,18 @@ float4 ShadePixel(PixelInput input) : COLOR0
     light += emissive;
 
     // 4. how to show it on a screen?
-    float3 color = Unlit > 0.5 ? ToScreen(base) : ToScreen(MapTone(light));
+    float3 color = Unlit > 0.5 ? ToScreen(base * Light) : ToScreen(MapTone(light * Light));
 
     // shows one ingredient instead, to see what the maps hold
+    // keeps its true hue, and only follows the strength of the light
+    float dim = ToScreen(Light).g;
     color = Channel > 0.5 ? ToScreen(base) : color;
     color = Channel > 1.5 ? normal * 0.5 + 0.5 : color;
     color = Channel > 2.5 ? metallic.xxx : color;
     color = Channel > 3.5 ? roughness.xxx : color;
     color = Channel > 4.5 ? occlusion.xxx : color;
     color = Channel > 5.5 ? ToScreen(emissive) : color;
+    color *= Channel > 0.5 ? dim : 1;
     return float4(color, alpha);
 }
 

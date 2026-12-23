@@ -8,27 +8,22 @@ namespace ModelViewer.Drawing;
 /// </summary>
 public sealed class Backdrop(GraphicsDevice device) : IDisposable
 {
-    private static readonly Color s_top = new(38, 44, 58);
-    private static readonly Color s_bottom = new(104, 114, 132);
-
     // covers the window without any matrix, because its corners are the ones of the screen space
-    private static readonly VertexPositionColor[] s_corners =
-    [
-        new(new Vector3(-1, 1, 0), s_top), new(new Vector3(1, 1, 0), s_top),
-        new(new Vector3(-1, -1, 0), s_bottom), new(new Vector3(1, -1, 0), s_bottom)
-    ];
+    private static readonly Vector3[] s_corners = [new(-1, 1, 0), new(1, 1, 0), new(-1, -1, 0), new(1, -1, 0)];
 
     private readonly BasicEffect _effect = new(device) { VertexColorEnabled = true };
 
-    public void Draw()
+    public void Draw(Ambience ambience)
     {
+        VertexPositionColor[] vertices =
+            [.. s_corners.Select(corner => new VertexPositionColor(corner, corner.Y > 0 ? ambience.Top : ambience.Bottom))];
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.None;
         device.RasterizerState = RasterizerState.CullNone;
         foreach (var pass in _effect.CurrentTechnique.Passes)
         {
             pass.Apply();
-            device.DrawUserPrimitives(PrimitiveType.TriangleStrip, s_corners, 0, 2);
+            device.DrawUserPrimitives(PrimitiveType.TriangleStrip, vertices, 0, 2);
         }
     }
 

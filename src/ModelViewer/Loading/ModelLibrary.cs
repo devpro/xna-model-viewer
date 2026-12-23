@@ -25,16 +25,26 @@ public sealed class ModelLibrary
         RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true
     };
 
+    private readonly List<ModelPack> _allPacks;
     private int _pack;
     private int _file;
+    private string? _lastFound;
 
     private ModelLibrary(IEnumerable<ModelPack> packs, int file = 0)
     {
-        Packs = [.. packs];
+        _allPacks = [.. packs];
+        Packs = _allPacks;
         _file = file;
     }
 
-    public IReadOnlyList<ModelPack> Packs { get; }
+    /// <summary>
+    /// Gets the packs, with only the models that the filter keeps.
+    /// </summary>
+    public IReadOnlyList<ModelPack> Packs { get; private set; }
+
+    public string Filter { get; private set; } = "";
+
+    public bool IsEmpty => _allPacks.Count == 0;
 
     public ModelPack? Pack => Packs.Count > 0 ? Packs[_pack] : null;
 
@@ -78,6 +88,31 @@ public sealed class ModelLibrary
         return index < 0
             ? new ModelLibrary([new ModelPack(pack?.Name ?? "File", [fullPath, .. files])])
             : new ModelLibrary([pack!], index);
+    }
+
+    /// <summary>
+    /// Keeps the models that have every word of a text in their name or in the one of their pack.
+    /// The selected model stays selected when it is one of them.
+    /// </summary>
+    public void SetFilter(string text)
+    {
+        // goes back to the last model after a filter that finds nothing
+        var current = _lastFound = Current ?? _lastFound;
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Filter = text;
+        Packs = words.Length == 0
+            ? _allPacks
+            : [.. _allPacks.Select(pack => pack with { Files = [.. pack.Files.Where(file => IsMatch(pack, file, words))] }).Where(pack => pack.Files.Count > 0)];
+        (_pack, _file) = (0, 0);
+        for (var i = 0; i < Packs.Count && current is not null; i++)
+        {
+            var file = Packs[i].Files.ToList().IndexOf(current);
+            if (file >= 0)
+            {
+                (_pack, _file) = (i, file);
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -125,6 +160,12 @@ public sealed class ModelLibrary
         {
             _file = file;
         }
+    }
+
+    private static bool IsMatch(ModelPack pack, string file, string[] words)
+    {
+        var name = $"{pack.Name} {Path.GetFileName(file)}";
+        return words.All(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
     private static List<ModelPack> AsList(ModelPack? pack)

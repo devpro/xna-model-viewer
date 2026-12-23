@@ -17,6 +17,12 @@ public sealed class ViewerGame : Game
     private const float WheelStep = 120;
     private const int Margin = 12;
 
+    // hides the message for a model that loads in a moment, because a text that blinks is tiring
+    private const float LoadingMessageDelay = 0.3f;
+
+    // leaves the rest of a frame, about 16 ms, to draw the current model
+    private static readonly TimeSpan s_loadingBudget = TimeSpan.FromMilliseconds(6);
+
     // waits for the selection to stop, so that a long list scrolls without loading every model on the way
     private const float LoadDelay = 0.12f;
     private const float RepeatDelay = 0.35f;
@@ -31,6 +37,8 @@ public sealed class ViewerGame : Game
     private Backdrop _backdrop = null!;
     private LineRenderer _lines = null!;
     private ModelLibrary _library = null!;
+    private ModelLoading? _loading;
+    private float _loadingTime;
     private ModelScene? _scene;
     private ModelRenderer? _renderer;
     private Matrix[] _nodes = [];
@@ -52,6 +60,8 @@ public sealed class ViewerGame : Game
     private bool _hasHelp = true;
     private bool _hasLibrary = true;
     private bool _isDragging;
+    private bool _isTyping;
+    private int _ambience;
     private float _loadDelay;
     private float _repeatDelay;
 
@@ -80,9 +90,11 @@ public sealed class ViewerGame : Game
 
     private int ScreenHeight => GraphicsDevice.Viewport.Height / _hud.Scale;
 
-    private int PanelWidth => _hasLibrary && _library.Pack is not null ? LibraryPanel.Width : 0;
+    private int PanelWidth => _hasLibrary && !_library.IsEmpty ? LibraryPanel.Width : 0;
 
     private int PanelHeight => ScreenHeight - KeyHints.GetHeight(GetHints(), ScreenWidth);
+
+    private Ambience Ambience => Ambience.All[_ambience];
 
     private AnimationClip? Clip => _scene is { Clips.Count: > 0 } scene ? scene.Clips[_clip] : null;
 
@@ -91,12 +103,14 @@ public sealed class ViewerGame : Game
         _hud = new Hud(GraphicsDevice);
         _backdrop = new Backdrop(GraphicsDevice);
         _lines = new LineRenderer(GraphicsDevice);
+        Window.TextInput += (_, args) => Type(args.Character);
         Window.FileDrop += (_, args) => Open(ModelLibrary.Open(args.Files[0]));
         Open(_options.ModelPath is { } path ? ModelLibrary.Open(path) : ModelLibrary.OpenDefault(AppContext.BaseDirectory));
     }
 
     protected override void UnloadContent()
     {
+        _loading?.Dispose();
         _renderer?.Dispose();
         _lines.Dispose();
         _backdrop.Dispose();
@@ -121,6 +135,7 @@ public sealed class ViewerGame : Game
         }
 
         LoadSelection(elapsed);
+        ContinueLoading(elapsed);
         if (!_isPaused)
         {
             _time += elapsed;
@@ -137,7 +152,7 @@ public sealed class ViewerGame : Game
         // draws nothing in a window that has no height
         if (GraphicsDevice.Viewport.Height > 0)
         {
-            _backdrop.Draw();
+            _backdrop.Draw(Ambience);
             DrawModel();
             DrawHud();
         }
@@ -168,6 +183,7 @@ public sealed class ViewerGame : Game
     private void Open(ModelLibrary library)
     {
         _library = library;
+        _isTyping = false;
         _loadDelay = 0;
         LoadCurrent();
     }
@@ -196,29 +212,101 @@ public sealed class ViewerGame : Game
 
     private void LoadCurrent()
     {
-        _renderer?.Dispose();
-        (_scene, _renderer, _nodes) = (null, null, []);
-        (_clip, _time, _quarterTurns) = (0, 0, 0);
-        _messages.Clear();
+        // keeps the model when the filter finds nothing, so that the screen does not go empty between two letters
+        if (_library.Current is null && !_library.IsEmpty)
+        {
+            return;
+        }
+
+        _loading?.Dispose();
+        _loading = null;
         if (_library.Current is not { } path)
         {
+            Show(null);
             _messages.Add("No model in this folder. Drop a file here.");
             return;
         }
 
         Window.Title = $"{Path.GetFileName(path)} - {Title}";
-        try
+        _loading = new ModelLoading(path);
+        _loadingTime = 0;
+    }
+
+    private void ContinueLoading(float elapsed)
+    {
+        _loadingTime += elapsed;
+        while (_loading is { } loading)
         {
-            _scene = ModelImporter.Load(path);
-            _renderer = new ModelRenderer(GraphicsDevice, _scene);
-            _messages.AddRange(_scene.Warnings);
-            _messages.AddRange(_renderer.Warnings);
-            _nodes = _scene.Animate(Clip, 0);
-            PlaceModel();
+            try
+            {
+                if (loading.Advance(GraphicsDevice, s_loadingBudget) is { } renderer)
+                {
+                    Show(renderer);
+                    _loading = null;
+                }
+            }
+            catch (ModelLoadException exception)
+            {
+                Show(null);
+                _messages.Add(exception.Message);
+                loading.Dispose();
+                _loading = null;
+            }
+
+            // waits for the model in a script only, so that its picture does not depend on the speed of the disk
+            if (!_options.IsScripted)
+            {
+                return;
+            }
+
+            Thread.Sleep(1);
         }
-        catch (Exception exception) when (exception is ModelLoadException or IOException or UnauthorizedAccessException)
+    }
+
+    /// <summary>
+    /// Replaces the model on the screen.
+    /// </summary>
+    private void Show(ModelRenderer? renderer)
+    {
+        _renderer?.Dispose();
+        _renderer = renderer;
+        _scene = renderer?.Scene;
+        (_clip, _time, _quarterTurns) = (0, 0, 0);
+        _messages.Clear();
+        _messages.AddRange(_scene?.Warnings ?? []);
+        _messages.AddRange(_renderer?.Warnings ?? []);
+        _nodes = _scene?.Animate(Clip, 0) ?? [];
+        PlaceModel();
+    }
+
+    /// <summary>
+    /// Adds a character to the filter, as the keyboard of the user writes it.
+    /// </summary>
+    private void Type(char character)
+    {
+        if (!_isTyping)
         {
-            _messages.Add(exception.Message);
+            return;
+        }
+
+        var filter = _library.Filter;
+        if (character == '\b')
+        {
+            SetFilter(filter.Length > 0 ? filter[..^1] : "");
+        }
+        else if (!char.IsControl(character))
+        {
+            SetFilter(filter + character);
+        }
+    }
+
+    private void SetFilter(string filter)
+    {
+        var previous = _library.Current;
+        _library.SetFilter(filter);
+        if (_library.Current != previous)
+        {
+            _loadDelay = LoadDelay;
         }
     }
 
@@ -241,7 +329,7 @@ public sealed class ViewerGame : Game
     {
         if (IsPressed(Keys.Escape))
         {
-            Exit();
+            Leave();
         }
 
         var step = ReadStep(elapsed);
@@ -255,6 +343,24 @@ public sealed class ViewerGame : Game
         {
             _library.MovePack(IsPressed(Keys.PageDown) ? 1 : -1);
             _loadDelay = LoadDelay;
+        }
+
+        if (_isTyping)
+        {
+            // leaves the letters to the filter
+            _isTyping = !IsPressed(Keys.Enter);
+            TypeScript();
+            return;
+        }
+
+        if (IsPressed(Keys.F) && !_library.IsEmpty)
+        {
+            (_isTyping, _hasLibrary) = (true, true);
+        }
+
+        if (IsPressed(Keys.N))
+        {
+            _ambience = (_ambience + 1) % Ambience.All.Count;
         }
 
         if (IsPressed(Keys.Tab) && _scene is { Clips.Count: > 0 })
@@ -286,6 +392,36 @@ public sealed class ViewerGame : Game
         _hasGrid ^= IsPressed(Keys.G);
         _hasHelp ^= IsPressed(Keys.H);
         _hasLibrary ^= IsPressed(Keys.L);
+    }
+
+    /// <summary>
+    /// Goes back by one step: clears the filter first, then closes the window.
+    /// </summary>
+    private void Leave()
+    {
+        if (_isTyping || _library.Filter.Length > 0)
+        {
+            _isTyping = false;
+            SetFilter("");
+        }
+        else
+        {
+            Exit();
+        }
+    }
+
+    /// <summary>
+    /// Writes the letters of a script, which does not go through the keyboard of the system.
+    /// </summary>
+    private void TypeScript()
+    {
+        if (_options.IsScripted)
+        {
+            foreach (var key in _keyboard.GetPressedKeys().Where(key => key is >= Keys.A and <= Keys.Z))
+            {
+                Type((char)key);
+            }
+        }
     }
 
     /// <summary>
@@ -326,6 +462,7 @@ public sealed class ViewerGame : Game
             {
                 // keeps the view still for a click that starts on the list
                 _isDragging = !isOverPanel;
+                _isTyping = isOverPanel && LibraryPanel.IsOverSearch(point);
                 if (isOverPanel && LibraryPanel.FindRow(point, _library, PanelHeight) is { } row)
                 {
                     if (row.IsPack)
@@ -396,10 +533,10 @@ public sealed class ViewerGame : Game
         GraphicsDevice.Viewport = GetModelView();
         if (_hasGrid)
         {
-            _lines.DrawGrid(_bounds, view, projection);
+            _lines.DrawGrid(_bounds, Ambience.Text, view, projection);
         }
 
-        _renderer.Draw(_nodes, _world, view, projection, new RenderOptions(_isWireframe, _hasTextures, _channel));
+        _renderer.Draw(_nodes, _world, view, projection, new RenderOptions(_isWireframe, _hasTextures, _channel, Ambience.Light));
         if (_hasBones)
         {
             _lines.DrawSkeleton(_scene, _nodes, _world, view, projection);
@@ -419,6 +556,15 @@ public sealed class ViewerGame : Game
             yield break;
         }
 
+        if (_isTyping)
+        {
+            yield return new KeyHint("A-Z", "Part of a name");
+            yield return new KeyHint("Up/Down", "Model", _keyboard.IsKeyDown(Keys.Up) || _keyboard.IsKeyDown(Keys.Down));
+            yield return new KeyHint("Enter", "Done");
+            yield return new KeyHint("Esc", "Clear");
+            yield break;
+        }
+
         if (_library.Pack is { Files.Count: > 1 })
         {
             yield return new KeyHint("Up/Down", "Model", _keyboard.IsKeyDown(Keys.Up) || _keyboard.IsKeyDown(Keys.Down));
@@ -429,8 +575,9 @@ public sealed class ViewerGame : Game
             yield return new KeyHint("PgUp/PgDn", "Pack", _keyboard.IsKeyDown(Keys.PageUp) || _keyboard.IsKeyDown(Keys.PageDown));
         }
 
-        if (_library.Pack is not null)
+        if (!_library.IsEmpty)
         {
+            yield return new KeyHint("F", "Find");
             yield return new KeyHint("L", "Library", _hasLibrary);
         }
 
@@ -465,17 +612,19 @@ public sealed class ViewerGame : Game
             }
         }
 
+        yield return new KeyHint("N", $"Light: {Ambience.Name}");
         yield return new KeyHint("Drop a file", "Open");
         yield return new KeyHint("H", "Hide help");
-        yield return new KeyHint("Esc", "Quit");
+        yield return new KeyHint("Esc", _library.Filter.Length > 0 ? "Clear" : "Quit");
     }
 
     private void DrawHud()
     {
+        _hud.Tint = Ambience.Text;
         _hud.Begin();
         if (PanelWidth > 0)
         {
-            LibraryPanel.Draw(_hud, _library, PanelHeight);
+            LibraryPanel.Draw(_hud, _library, _isTyping, PanelHeight);
         }
 
         var left = PanelWidth + Margin;
@@ -490,6 +639,11 @@ public sealed class ViewerGame : Game
             {
                 Write($"{clip.Name} ({_clip + 1}/{scene.Clips.Count}), {clip.Duration:F1} s{(_isPaused ? ", paused" : "")}", Color.LightGreen);
             }
+        }
+
+        if (_loading is { } loading && _loadingTime > LoadingMessageDelay)
+        {
+            Write($"Loading {loading.Name}: {loading.Progress}", Color.LightSkyBlue);
         }
 
         if (_library.IsLibraryMissing)

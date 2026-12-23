@@ -23,7 +23,7 @@ public sealed class LineRenderer(GraphicsDevice device) : IDisposable
         return largest > 0 ? MathF.Pow(10, MathF.Floor(MathF.Log10(largest))) : 1;
     }
 
-    public void DrawGrid(BoundingBox bounds, Matrix view, Matrix projection)
+    public void DrawGrid(BoundingBox bounds, Color lineColor, Matrix view, Matrix projection)
     {
         var step = GetGridStep(bounds);
         var center = (bounds.Min + bounds.Max) / 2;
@@ -33,7 +33,7 @@ public sealed class LineRenderer(GraphicsDevice device) : IDisposable
         for (var i = -GridHalfCount; i <= GridHalfCount; i++)
         {
             // fades out far from the model, so that the ground has no visible border
-            var color = new Color(Color.White, (i == 0 ? 0.6f : 0.3f) * (1 - (MathF.Abs(i) / GridHalfCount)));
+            var color = new Color(lineColor, (i == 0 ? 0.6f : 0.3f) * (1 - (MathF.Abs(i) / GridHalfCount)));
             AddFadingLine(vertices, origin + new Vector3(i * step, 0, 0), new Vector3(0, 0, length), color);
             AddFadingLine(vertices, origin + new Vector3(0, 0, i * step), new Vector3(length, 0, 0), color);
         }
