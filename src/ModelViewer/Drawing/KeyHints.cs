@@ -46,10 +46,15 @@ public static class KeyHints
         return rows;
     }
 
+    public static int GetHeight(IEnumerable<KeyHint> hints, int screenWidth)
+    {
+        return GetHeight(Arrange(hints, screenWidth - (2 * Margin)).Count);
+    }
+
     public static void Draw(Hud hud, IEnumerable<KeyHint> hints, int screenWidth, int screenHeight)
     {
         var rows = Arrange(hints, screenWidth - (2 * Margin));
-        var height = (rows.Count * RowHeight) + Margin;
+        var height = GetHeight(rows.Count);
         var y = screenHeight - height + (Margin / 2);
         hud.Rectangle(0, screenHeight - height, screenWidth, height, Color.Black * 0.45f);
         foreach (var row in rows)
@@ -63,6 +68,11 @@ public static class KeyHints
 
             y += RowHeight;
         }
+    }
+
+    private static int GetHeight(int rowCount)
+    {
+        return (rowCount * RowHeight) + Margin;
     }
 
     private static int GetCapWidth(KeyHint hint)

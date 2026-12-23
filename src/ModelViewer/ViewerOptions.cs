@@ -5,9 +5,9 @@ namespace ModelViewer;
 public sealed record ViewerOptions
 {
     /// <summary>
-    /// Gets the model to open, or a folder of models.
+    /// Gets the model to open, or a folder of models. Opens the library without it.
     /// </summary>
-    public string ModelPath { get; init; } = Path.Combine(AppContext.BaseDirectory, "Models");
+    public string? ModelPath { get; init; }
 
     public string? ScreenshotPath { get; init; }
 

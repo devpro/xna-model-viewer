@@ -63,12 +63,19 @@ public sealed class Hud : IDisposable
     }
 
     /// <summary>
+    /// Gets how many characters fit in a width.
+    /// </summary>
+    public static int CountCharacters(int width, int scale)
+    {
+        return Math.Max(1, width / (Advance * scale));
+    }
+
+    /// <summary>
     /// Cuts a text into lines, also inside a word, because a path can be longer than the window.
     /// </summary>
     public static IEnumerable<string> Wrap(string text, int width, int scale)
     {
-        var length = Math.Max(1, width / (Advance * scale));
-        return text.ReplaceLineEndings(" ").Chunk(length).Select(line => new string(line));
+        return text.ReplaceLineEndings(" ").Chunk(CountCharacters(width, scale)).Select(line => new string(line));
     }
 
     public void Begin()

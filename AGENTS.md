@@ -5,10 +5,11 @@ It opens a file at runtime, whatever its format, and shows one model at a time.
 
 Path                            | Role
 --------------------------------|----------------------------------------------------------------------------------------------
-`src/ModelViewer/Loading`       | Reads a file with Assimp, finds its textures, goes through a folder
+`src/ModelViewer/Loading`       | Reads a file with Assimp, finds its textures, goes through packs of models
 `src/ModelViewer/Scene`         | Model in memory: nodes, parts, bones, animations. Needs no graphics device
 `src/ModelViewer/Drawing`       | Camera, model, ground, background, text and key hints
 `src/ModelViewer/ViewerGame.cs` | Reads the input and links the rest
+`scripts/download_library.mjs`  | Downloads the free models into `library`, which git ignores
 `test/ModelViewer.UnitTests`    | Tests, which never open a window
 
 ## Working rules
@@ -83,6 +84,8 @@ Applies to Markdown, code comments, commit messages, command output, input descr
 - What a file asks for and the viewer does not show is a warning on the screen, never silent.
 - A new key gets a `KeyHint` in `ViewerGame.GetHints`, shown only when it acts on the current model.
 - The models that open by default are in `src/ModelViewer/Models`, with their images.
+- A pack of `download_library.mjs` is pinned to a commit of the repository of its author, and its license allows the download.
+  Its models are never committed.
 - A package version is set in `Directory.Packages.props` only, never in a project file.
 
 ## Commands

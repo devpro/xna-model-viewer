@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// Downloads free 3D models into the library folder, which the viewer opens by itself.
+// Needs only Node.js and git: git verifies every file, because each pack is pinned to a commit.
+
+import { execFile } from 'node:child_process';
+import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const library = join(dirname(dirname(fileURLToPath(import.meta.url))), 'library');
+const parallelDownloads = 4;
+
+const kayKit = (name, repository, commit, folders) => ({
+  name,
+  url: `https://github.com/KayKit-Game-Assets/KayKit-${repository}-1.0`,
+  commit,
+  // takes one format only, because a pack holds the same models in each of them
+  patterns: ['/LICENSE.txt', ...folders.map(folder => `/addons/*/${folder}/`)],
+  root: `addons/kaykit_${repository.toLowerCase().replaceAll('-', '_')}`,
+  // lists the characters before what they carry, because the viewer sorts by path
+  renames: folders.length > 1 ? { Assets: 'Props' } : {},
+});
+
+const packs = [
+  kayKit('Adventurers', 'Character-Pack-Adventures', '672074b73ba276876a19e8816ecdc5241817ab47', ['Characters/gltf', 'Assets/gltf']),
+  kayKit('Skeletons', 'Character-Pack-Skeletons', '15b62b9bad122f72926c10fb14d622c73819fa54', ['Characters/gltf', 'Assets/gltf']),
+  kayKit('City', 'City-Builder-Bits', '63976910ca04d16f0fc531b9c614244be8128713', ['Assets/gltf']),
+  kayKit('Dungeon', 'Dungeon-Remastered', 'b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07', ['Assets/gltf']),
+  kayKit('Furniture', 'Furniture-Bits', '96d5930a8dbdb363409bbc2d3341718b00e17c9c', ['Assets/gltf']),
+  kayKit('Halloween', 'Halloween-Bits', '6dc69bf6b2fa766a985754f35ec6a0324090e6c6', ['Assets/gltf']),
+  kayKit('Medieval', 'Medieval-Hexagon-Pack', '84fa4e91af6a88989be7c99e0891cede11f2ca38', ['Assets/gltf']),
+  kayKit('Prototype', 'Prototype-Bits', 'bb159596f4f5106b663741d002c8eb45c80c0f41', ['Assets/gltf']),
+  kayKit('Restaurant', 'Restaurant-Bits', '153c8a7535b48237854cb54ff6890679f8c574d1', ['Assets/gltf']),
+  kayKit('Space base', 'Space-Base-Bits', '6dfbcac9927d06283752c4defd4882cfe0d29666', ['Assets/gltf']),
+  {
+    name: 'glTF samples',
+    url: 'https://github.com/KhronosGroup/glTF-Sample-Assets',
+    commit: '6927e3f720516e33929f0361d564a2c075f4b3d2',
+    // keeps the license of each model next to it, because they differ
+    patterns: ['/Models/*/glTF-Binary/', '/Models/*/LICENSE.md'],
+    root: 'Models',
+  },
+  {
+    name: 'Old formats',
+    url: 'https://github.com/assimp/assimp',
+    commit: 'b4af70c194cb7a8d35a3f32e8fe464c28e9a6809',
+    patterns: ['/LICENSE', ...['3DS', 'B3D', 'Collada', 'FBX', 'MD2', 'MD5', 'MS3D', 'OBJ', 'PLY', 'SMD', 'STL', 'X'].map(name => `/test/models/${name}/`),
+      // leaves out the files that are damaged on purpose, to test Assimp
+      '!invalid/', '!malformed*'],
+    root: 'test/models',
+  },
+];
+
+// changes with the list of files too, so that an edit of this script updates the library
+const getVersion = pack => [pack.commit, ...pack.patterns, JSON.stringify(pack.renames ?? {})].join('\n');
+
+async function isCurrent(pack) {
+  try {
+    return (await readFile(join(library, pack.name, '.version'), 'utf8')) === getVersion(pack);
+  } catch {
+    return false;
+  }
+}
+
+async function download(pack) {
+  if (await isCurrent(pack)) {
+    console.log(`${pack.name}: already there`);
+    return;
+  }
+
+  const clone = join(library, `.${pack.name}.download`);
+  const target = join(library, pack.name);
+  const git = (...args) => run('git', ['-C', clone, ...args], { maxBuffer: 64 * 1024 * 1024 });
+  console.log(`${pack.name}: downloading`);
+  await rm(clone, { recursive: true, force: true });
+  await mkdir(clone, { recursive: true });
+  try {
+    await git('init', '--quiet');
+    await git('config', 'core.longpaths', 'true');
+    // keeps the bytes of the files, because a changed line ending breaks some formats
+    await git('config', 'core.autocrlf', 'false');
+    await git('remote', 'add', 'origin', pack.url);
+    await git('sparse-checkout', 'set', '--no-cone', ...pack.patterns);
+    // asks for the list of the files only, then the checkout downloads the ones that match
+    await git('fetch', '--quiet', '--depth', '1', '--filter=blob:none', 'origin', pack.commit);
+    await git('checkout', '--quiet', pack.commit);
+
+    const content = join(clone, pack.root);
+    const { stdout } = await git('ls-files', '-t');
+    const license = stdout.split('\n').find(line => /^H LICENSE(\.txt)?$/.test(line))?.slice(2);
+    if (license) {
+      await cp(join(clone, license), join(content, license));
+    }
+
+    for (const [from, to] of Object.entries(pack.renames ?? {})) {
+      await rename(join(content, from), join(content, to));
+    }
+
+    await writeFile(join(content, '.version'), getVersion(pack));
+    // replaces the pack at the end, so that a download that stops leaves nothing half done
+    await rm(target, { recursive: true, force: true });
+    await rename(content, target);
+    console.log(`${pack.name}: done`);
+  } finally {
+    // tries again, because an antivirus can hold a new file for a moment on Windows
+    await rm(clone, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+await mkdir(library, { recursive: true });
+const queue = [...packs];
+let failures = 0;
+await Promise.all(Array.from({ length: parallelDownloads }, async () => {
+  for (let pack = queue.shift(); pack; pack = queue.shift()) {
+    try {
+      await download(pack);
+    } catch (error) {
+      failures++;
+      console.error(`${pack.name}: failed, ${error.stderr?.trim() || error.message}`);
+    }
+  }
+}));
+
+if (failures > 0) {
+  console.error('Run the command again to retry: the packs that are done are kept.');
+  process.exitCode = 1;
+} else {
+  console.log(`\nThe library is ready in ${library}\nStart the viewer: dotnet run --project src/ModelViewer`);
+}

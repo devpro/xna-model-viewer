@@ -12,7 +12,10 @@ It started in 2008 with the XNA Framework, and now runs on [MonoGame](https://mo
 The [.NET 10 SDK](https://dotnet.microsoft.com/download) is the only requirement to run the viewer.
 
 ```bash
-# shows the models of the repository
+# downloads a library of about 1100 free models, once (550 MB, needs Node.js and git)
+node scripts/download_library.mjs
+
+# opens the library
 dotnet run --project src/ModelViewer
 
 # opens a file, or a folder
@@ -20,7 +23,20 @@ dotnet run --project src/ModelViewer -- <path>
 ```
 
 A file can also be dropped on the window.
-The left and right arrows go through the other models of its folder.
+A folder gives one pack for each folder in it.
+
+## Library
+
+The script puts the models in `library`, which git ignores.
+A second run only downloads what is missing or has changed.
+
+Pack                                 | Author                                                                           | License
+-------------------------------------|----------------------------------------------------------------------------------|---------------------------------------------
+Adventurers to Space base (10 packs) | [Kay Lousberg](https://kaylousberg.com), KayKit                                  | CC0
+glTF samples                         | [Khronos Group](https://github.com/KhronosGroup/glTF-Sample-Assets) and others   | One for each model, in its `LICENSE.md`
+Old formats                          | [Assimp](https://github.com/assimp/assimp/tree/master/test/models) test files    | See the notes next to the models
+
+Any other folder of models that is put in `library` becomes a pack too.
 
 ## Controls
 
@@ -28,7 +44,10 @@ The window shows the keys that act on the current model.
 
 Input               | Action
 --------------------|----------------------------------------
-Left, Right         | Previous or next model of the folder
+Up, Down            | Previous or next model, also with Left and Right
+Page Up, Page Down  | Previous or next pack
+L                   | Show or hide the list
+Click on the list   | Open a pack or a model
 Left button, drag   | Turn
 Right button, drag  | Move
 Wheel               | Zoom

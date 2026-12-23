@@ -109,7 +109,20 @@ public sealed class ModelImporterTest : IDisposable
         scene.Warnings.Should().ContainSingle().Which.Should().Contain("lost.png");
     }
 
+    [Fact]
+    public void Load_TakesTheImageNamedAfterTheModel_WhenTheOtherIsMissing()
+    {
+        _folder.Write("ogre.png");
+        _folder.Write("red.mtl", "newmtl red\nmap_Kd $texture_dummy.bmp\n");
+
+        var scene = ModelImporter.Load(_folder.Write("ogre.obj", "mtllib red.mtl\nusemtl red\n" + Triangle));
+
+        scene.Warnings.Should().BeEmpty();
+        scene.Parts[0].Material.Image!.Name.Should().EndWith("ogre.png");
+    }
+
     [Theory]
+    [InlineData("infinite.obj", "v 0 0 0\nv 1e30 0 0\nv 0 1e30 0\nf 1 2 3\n")]
     [InlineData("broken.fbx", "not a model")]
     [InlineData("points.obj", "v 0 0 0\nv 1 0 0\np 1 2\n")]
     [InlineData("unknown.zzz", "")]

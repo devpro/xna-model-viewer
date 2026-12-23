@@ -17,6 +17,11 @@ public sealed class ViewerGame : Game
     private const float WheelStep = 120;
     private const int Margin = 12;
 
+    // waits for the selection to stop, so that a long list scrolls without loading every model on the way
+    private const float LoadDelay = 0.12f;
+    private const float RepeatDelay = 0.35f;
+    private const float RepeatInterval = 0.06f;
+
     private readonly ViewerOptions _options;
     private readonly GraphicsDeviceManager _graphics;
     private readonly OrbitCamera _camera = new();
@@ -25,7 +30,7 @@ public sealed class ViewerGame : Game
     private Hud _hud = null!;
     private Backdrop _backdrop = null!;
     private LineRenderer _lines = null!;
-    private ModelFolder _folder = null!;
+    private ModelLibrary _library = null!;
     private ModelScene? _scene;
     private ModelRenderer? _renderer;
     private Matrix[] _nodes = [];
@@ -44,6 +49,10 @@ public sealed class ViewerGame : Game
     private bool _hasBones;
     private bool _hasGrid = true;
     private bool _hasHelp = true;
+    private bool _hasLibrary = true;
+    private bool _isDragging;
+    private float _loadDelay;
+    private float _repeatDelay;
 
     public ViewerGame(ViewerOptions options)
     {
@@ -64,7 +73,15 @@ public sealed class ViewerGame : Game
         IsMouseVisible = true;
     }
 
-    private float AspectRatio => GraphicsDevice.Viewport.AspectRatio;
+    private float AspectRatio => GetModelView().AspectRatio;
+
+    private int ScreenWidth => GraphicsDevice.Viewport.Width / _hud.Scale;
+
+    private int ScreenHeight => GraphicsDevice.Viewport.Height / _hud.Scale;
+
+    private int PanelWidth => _hasLibrary && _library.Pack is not null ? LibraryPanel.Width : 0;
+
+    private int PanelHeight => ScreenHeight - KeyHints.GetHeight(GetHints(), ScreenWidth);
 
     private AnimationClip? Clip => _scene is { Clips.Count: > 0 } scene ? scene.Clips[_clip] : null;
 
@@ -73,8 +90,8 @@ public sealed class ViewerGame : Game
         _hud = new Hud(GraphicsDevice);
         _backdrop = new Backdrop(GraphicsDevice);
         _lines = new LineRenderer(GraphicsDevice);
-        Window.FileDrop += (_, args) => Open(args.Files[0]);
-        Open(_options.ModelPath);
+        Window.FileDrop += (_, args) => Open(ModelLibrary.Open(args.Files[0]));
+        Open(_options.ModelPath is { } path ? ModelLibrary.Open(path) : ModelLibrary.OpenDefault(AppContext.BaseDirectory));
     }
 
     protected override void UnloadContent()
@@ -95,15 +112,17 @@ public sealed class ViewerGame : Game
 
         _previousKeyboard = _keyboard;
         _keyboard = _options.IsScripted ? ReadScript() : Keyboard.GetState();
-        ReadKeys();
+        var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        ReadKeys(elapsed);
         if (!_options.IsScripted)
         {
             ReadMouse();
         }
 
+        LoadSelection(elapsed);
         if (!_isPaused)
         {
-            _time += (float)gameTime.ElapsedGameTime.TotalSeconds;
+            _time += elapsed;
         }
 
         _nodes = _scene?.Animate(Clip, _time) ?? [];
@@ -145,10 +164,33 @@ public sealed class ViewerGame : Game
         return BoundingBox.CreateFromPoints(bounds.GetCorners().Select(corner => Vector3.Transform(corner, world)));
     }
 
-    private void Open(string path)
+    private void Open(ModelLibrary library)
     {
-        _folder = ModelFolder.Open(path);
+        _library = library;
+        _loadDelay = 0;
         LoadCurrent();
+    }
+
+    private void LoadSelection(float elapsed)
+    {
+        if (_loadDelay > 0)
+        {
+            _loadDelay -= elapsed;
+            if (_loadDelay <= 0)
+            {
+                LoadCurrent();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the part of the window that the list leaves to the model.
+    /// </summary>
+    private Viewport GetModelView()
+    {
+        var window = GraphicsDevice.Viewport;
+        var left = Math.Min(PanelWidth * _hud.Scale, window.Width - 1);
+        return new Viewport(left, 0, window.Width - left, window.Height);
     }
 
     private void LoadCurrent()
@@ -157,7 +199,7 @@ public sealed class ViewerGame : Game
         (_scene, _renderer, _nodes) = (null, null, []);
         (_clip, _time, _quarterTurns) = (0, 0, 0);
         _messages.Clear();
-        if (_folder.Current is not { } path)
+        if (_library.Current is not { } path)
         {
             _messages.Add("No model in this folder. Drop a file here.");
             return;
@@ -194,17 +236,24 @@ public sealed class ViewerGame : Game
         return _keyboard.IsKeyDown(key) && _previousKeyboard.IsKeyUp(key);
     }
 
-    private void ReadKeys()
+    private void ReadKeys(float elapsed)
     {
         if (IsPressed(Keys.Escape))
         {
             Exit();
         }
 
-        if (IsPressed(Keys.Left) || IsPressed(Keys.Right))
+        var step = ReadStep(elapsed);
+        if (step != 0)
         {
-            _folder.Move(IsPressed(Keys.Right) ? 1 : -1);
-            LoadCurrent();
+            _library.Move(step);
+            _loadDelay = LoadDelay;
+        }
+
+        if (IsPressed(Keys.PageUp) || IsPressed(Keys.PageDown))
+        {
+            _library.MovePack(IsPressed(Keys.PageDown) ? 1 : -1);
+            _loadDelay = LoadDelay;
         }
 
         if (IsPressed(Keys.Tab) && _scene is { Clips.Count: > 0 })
@@ -230,6 +279,31 @@ public sealed class ViewerGame : Game
         _hasBones ^= IsPressed(Keys.B);
         _hasGrid ^= IsPressed(Keys.G);
         _hasHelp ^= IsPressed(Keys.H);
+        _hasLibrary ^= IsPressed(Keys.L);
+    }
+
+    /// <summary>
+    /// Gets the move in the list: one for a press, then more at a regular pace while the key stays down.
+    /// </summary>
+    private int ReadStep(float elapsed)
+    {
+        var step = 0;
+        step += _keyboard.IsKeyDown(Keys.Down) || _keyboard.IsKeyDown(Keys.Right) ? 1 : 0;
+        step -= _keyboard.IsKeyDown(Keys.Up) || _keyboard.IsKeyDown(Keys.Left) ? 1 : 0;
+        if (IsPressed(Keys.Down) || IsPressed(Keys.Right) || IsPressed(Keys.Up) || IsPressed(Keys.Left))
+        {
+            _repeatDelay = RepeatDelay;
+            return step;
+        }
+
+        _repeatDelay -= elapsed;
+        if (step == 0 || _repeatDelay > 0)
+        {
+            return 0;
+        }
+
+        _repeatDelay = RepeatInterval;
+        return step;
     }
 
     private void ReadMouse()
@@ -238,18 +312,58 @@ public sealed class ViewerGame : Game
         var move = (mouse.Position - _previousMouse.Position).ToVector2();
         if (IsActive)
         {
+            var point = new Point(mouse.X / _hud.Scale, mouse.Y / _hud.Scale);
+            var isOverPanel = point.X < PanelWidth;
+            var isDown = mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
+            var wasDown = _previousMouse.LeftButton == ButtonState.Pressed || _previousMouse.RightButton == ButtonState.Pressed;
+            if (isDown && !wasDown)
+            {
+                // keeps the view still for a click that starts on the list
+                _isDragging = !isOverPanel;
+                if (isOverPanel && LibraryPanel.FindRow(point, _library, PanelHeight) is { } row)
+                {
+                    if (row.IsPack)
+                    {
+                        _library.SelectPack(row.Index);
+                    }
+                    else
+                    {
+                        _library.Select(row.Index);
+                    }
+
+                    _loadDelay = LoadDelay;
+                }
+            }
+
             // needs the button down twice, so that the click that activates the window does not turn the view
-            if (mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Pressed)
+            if (_isDragging && mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Pressed)
             {
                 _camera.Turn(-move.X * TurnSpeed, -move.Y * TurnSpeed);
             }
 
-            if (mouse.RightButton == ButtonState.Pressed && _previousMouse.RightButton == ButtonState.Pressed)
+            if (_isDragging && mouse.RightButton == ButtonState.Pressed && _previousMouse.RightButton == ButtonState.Pressed)
             {
                 _camera.Pan(move / GraphicsDevice.Viewport.Height);
             }
 
-            _camera.Zoom((mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue) / WheelStep);
+            var wheel = (mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue) / WheelStep;
+            if (!isOverPanel)
+            {
+                _camera.Zoom(wheel);
+            }
+            else if (wheel != 0)
+            {
+                if (LibraryPanel.FindRow(point, _library, PanelHeight) is { IsPack: true })
+                {
+                    _library.MovePack(-Math.Sign(wheel));
+                }
+                else
+                {
+                    _library.Move(-Math.Sign(wheel));
+                }
+
+                _loadDelay = LoadDelay;
+            }
         }
 
         _previousMouse = mouse;
@@ -270,8 +384,10 @@ public sealed class ViewerGame : Game
             return;
         }
 
+        var window = GraphicsDevice.Viewport;
         var view = _camera.View;
         var projection = _camera.CreateProjection(AspectRatio);
+        GraphicsDevice.Viewport = GetModelView();
         if (_hasGrid)
         {
             _lines.DrawGrid(_bounds, view, projection);
@@ -282,6 +398,8 @@ public sealed class ViewerGame : Game
         {
             _lines.DrawSkeleton(_scene, _nodes, _world, view, projection);
         }
+
+        GraphicsDevice.Viewport = window;
     }
 
     /// <summary>
@@ -295,10 +413,19 @@ public sealed class ViewerGame : Game
             yield break;
         }
 
-        if (_folder.Count > 1)
+        if (_library.Pack is { Files.Count: > 1 })
         {
-            yield return new KeyHint("<", "Previous", _keyboard.IsKeyDown(Keys.Left));
-            yield return new KeyHint(">", "Next model", _keyboard.IsKeyDown(Keys.Right));
+            yield return new KeyHint("Up/Down", "Model", _keyboard.IsKeyDown(Keys.Up) || _keyboard.IsKeyDown(Keys.Down));
+        }
+
+        if (_library.Packs.Count > 1)
+        {
+            yield return new KeyHint("PgUp/PgDn", "Pack", _keyboard.IsKeyDown(Keys.PageUp) || _keyboard.IsKeyDown(Keys.PageDown));
+        }
+
+        if (_library.Pack is not null)
+        {
+            yield return new KeyHint("L", "Library", _hasLibrary);
         }
 
         if (_scene is not null)
@@ -339,11 +466,17 @@ public sealed class ViewerGame : Game
     private void DrawHud()
     {
         _hud.Begin();
+        if (PanelWidth > 0)
+        {
+            LibraryPanel.Draw(_hud, _library, PanelHeight);
+        }
+
+        var left = PanelWidth + Margin;
         var y = Margin;
         if (_scene is { } scene)
         {
             var size = _bounds.Max - _bounds.Min;
-            Write($"{scene.Name} ({_folder.Position}/{_folder.Count})", Color.White);
+            Write(scene.Name, Color.White);
             Write($"{scene.VertexCount} vertices, {scene.TriangleCount} triangles, {scene.Parts.Count} parts, {scene.BoneCount} bones", Color.LightGray);
             Write($"Size {size.X:G4} x {size.Y:G4} x {size.Z:G4}, ground square {LineRenderer.GetGridStep(_bounds):G4}", Color.LightGray);
             if (Clip is { } clip)
@@ -352,20 +485,25 @@ public sealed class ViewerGame : Game
             }
         }
 
+        if (_library.IsLibraryMissing)
+        {
+            Write("More models: node scripts/download_library.mjs", Color.LightSkyBlue);
+        }
+
         foreach (var message in _messages)
         {
-            foreach (var line in Hud.Wrap(message, (GraphicsDevice.Viewport.Width / _hud.Scale) - (2 * Margin), 2))
+            foreach (var line in Hud.Wrap(message, ScreenWidth - left - Margin, 2))
             {
                 Write(line, Color.Orange);
             }
         }
 
-        KeyHints.Draw(_hud, GetHints(), GraphicsDevice.Viewport.Width / _hud.Scale, GraphicsDevice.Viewport.Height / _hud.Scale);
+        KeyHints.Draw(_hud, GetHints(), ScreenWidth, ScreenHeight);
         _hud.End();
 
         void Write(string text, Color color)
         {
-            _hud.Text(text, Margin, y, color);
+            _hud.Text(text, left, y, color);
             y += Hud.LineHeight * 2;
         }
     }

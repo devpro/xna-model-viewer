@@ -28,6 +28,7 @@ public sealed class ModelImporter
     private const double DefaultTicksPerSecond = 25;
 
     private readonly string _folder;
+    private readonly string _fileName;
     private readonly Assimp.Scene _scene;
     private readonly List<ModelNode> _nodes = [];
     private readonly Dictionary<string, int> _nodeIndices = [];
@@ -35,10 +36,11 @@ public sealed class ModelImporter
     private readonly Dictionary<string, ModelImage?> _images = [];
     private readonly List<string> _warnings = [];
 
-    private ModelImporter(Assimp.Scene scene, string folder)
+    private ModelImporter(Assimp.Scene scene, string path)
     {
         _scene = scene;
-        _folder = folder;
+        _folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        _fileName = Path.GetFileName(path);
     }
 
     public static ModelScene Load(string path)
@@ -53,7 +55,7 @@ public sealed class ModelImporter
             using var context = new AssimpContext();
             context.SetConfig(new NormalSmoothingAngleConfig(SmoothingAngle));
             var scene = context.ImportFile(path, Steps);
-            return new ModelImporter(scene, Path.GetDirectoryName(Path.GetFullPath(path))!).Convert(Path.GetFileName(path));
+            return new ModelImporter(scene, path).Convert();
         }
         catch (AssimpException exception)
         {
@@ -67,7 +69,7 @@ public sealed class ModelImporter
         return System.Numerics.Matrix4x4.Transpose(value);
     }
 
-    private ModelScene Convert(string name)
+    private ModelScene Convert()
     {
         AddNode(_scene.RootNode, -1);
         var materials = _scene.Materials.Select(ReadMaterial).ToList();
@@ -77,10 +79,17 @@ public sealed class ModelImporter
             .ToList();
         if (parts.Count == 0)
         {
-            throw new ModelLoadException($"{name} has no triangle: it may hold only animations, points or lines");
+            throw new ModelLoadException($"{_fileName} has no triangle: it may hold only animations, points or lines");
         }
 
-        return new ModelScene(name, _nodes, parts, [.. _scene.Animations.Select(ReadClip)], [.. _warnings.Distinct()]);
+        var scene = new ModelScene(_fileName, _nodes, parts, [.. _scene.Animations.Select(ReadClip)], [.. _warnings.Distinct()]);
+        // stops here on a damaged file, because the camera cannot frame such a size
+        if (!float.IsFinite((scene.Bounds.Max - scene.Bounds.Min).Length()))
+        {
+            throw new ModelLoadException($"{_fileName} has positions that are not valid");
+        }
+
+        return scene;
     }
 
     private void AddNode(Node node, int parent)
@@ -226,7 +235,8 @@ public sealed class ModelImporter
 
     private ModelImage? ReadImageFile(string path)
     {
-        if (TextureFinder.Find(_folder, path) is { } file)
+        // falls back on the image named after the model, as Quake models do without naming it
+        if ((TextureFinder.Find(_folder, path) ?? TextureFinder.Find(_folder, _fileName)) is { } file)
         {
             return new ModelImage(file, File.ReadAllBytes(file));
         }
