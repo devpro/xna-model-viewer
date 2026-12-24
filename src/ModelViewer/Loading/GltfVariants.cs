@@ -63,7 +63,8 @@ public static class GltfVariants
             }),
             ["buffers"] = new JsonArray(new JsonObject
             {
-                ["byteLength"] = triangleSize, ["uri"] = $"data:application/octet-stream;base64,{Convert.ToBase64String(new byte[triangleSize])}"
+                ["byteLength"] = triangleSize,
+                ["uri"] = $"data:application/octet-stream;base64,{Convert.ToBase64String(new byte[triangleSize])}"
             }),
             ["bufferViews"] = new JsonArray(new JsonObject { ["buffer"] = 0, ["byteLength"] = triangleSize }),
             ["accessors"] = new JsonArray(new JsonObject { ["bufferView"] = 0, ["componentType"] = 5126, ["count"] = 3, ["type"] = "VEC3" }),

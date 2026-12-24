@@ -215,7 +215,8 @@ public sealed class ModelScene
             {
                 result[i] = result[i] with
                 {
-                    Position = result[i].Position + (morph.Moves[i] * weight), Normal = result[i].Normal + (morph.NormalMoves[i] * weight)
+                    Position = result[i].Position + (morph.Moves[i] * weight),
+                    Normal = result[i].Normal + (morph.NormalMoves[i] * weight)
                 };
             }
         }

@@ -10,7 +10,9 @@ public static class TextureFinder
     // goes down a few levels only, because a model may lie in a folder as large as the downloads
     private static readonly EnumerationOptions s_search = new()
     {
-        RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true
+        RecurseSubdirectories = true,
+        MaxRecursionDepth = 2,
+        IgnoreInaccessible = true
     };
 
     public static bool IsReadable(string path)

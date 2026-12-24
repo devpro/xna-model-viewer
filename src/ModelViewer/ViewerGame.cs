@@ -257,7 +257,12 @@ public sealed class ViewerGame : Game
     {
         var settings = new ViewerSettings
         {
-            Light = Ambience.Name, Speed = _player.Speed, HasLibrary = _hasLibrary, HasParts = _hasParts, HasGrid = _hasGrid, HasHelp = _hasHelp
+            Light = Ambience.Name,
+            Speed = _player.Speed,
+            HasLibrary = _hasLibrary,
+            HasParts = _hasParts,
+            HasGrid = _hasGrid,
+            HasHelp = _hasHelp
         };
         if (!_options.IsScripted && settings != _settings)
         {

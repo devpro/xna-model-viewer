@@ -22,7 +22,9 @@ public sealed class ModelLibrary
     // stops at some depth, because any folder can be dropped on the window, even a whole disk
     private static readonly EnumerationOptions s_deepSearch = new()
     {
-        RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true
+        RecurseSubdirectories = true,
+        MaxRecursionDepth = 5,
+        IgnoreInaccessible = true
     };
 
     private readonly List<ModelPack> _allPacks;
