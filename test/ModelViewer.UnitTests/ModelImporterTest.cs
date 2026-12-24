@@ -139,6 +139,60 @@ public sealed class ModelImporterTest : IDisposable
         ModelImporter.Load(path).Warnings.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("usemtl red\n", true)]
+    [InlineData("usemtl red\nf 1/1 2/2 3/3\nusemtl blue\n", false)]
+    public void Load_TakesTheImageNamedAfterTheModel_WhenItIsTheOnlyMaterialAndNamesNone(string materials, bool isTaken)
+    {
+        using var folder = new TemporaryFolder();
+        folder.Write("lion.png");
+        folder.Write("lion.mtl", "newmtl red\nKd 1 0 0\nnewmtl blue\nKd 0 0 1\n");
+        var path = folder.Write("lion.obj", $"mtllib lion.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\n{materials}f 1/1 2/2 3/3\n");
+
+        var model = ModelImporter.Load(path);
+
+        model.Parts.Should().OnlyContain(part => part.Material.BaseMap != null == isTaken);
+        model.Warnings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Load_ReadsTheSecondCoordinates_WhenTheFirstAreMissing()
+    {
+        _folder.Write("lion.png");
+        var path = _folder.Write("lion.dae", """
+            <?xml version="1.0"?>
+            <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+              <asset><up_axis>Y_UP</up_axis></asset>
+              <library_geometries><geometry id="g"><mesh>
+                <source id="p"><float_array id="pa" count="12">0 0 0 1 0 0 0 1 0 1 1 0</float_array>
+                  <technique_common><accessor source="#pa" count="4" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+                <source id="t"><float_array id="ta" count="8">0 0 1 0 0 1 1 1</float_array>
+                  <technique_common><accessor source="#ta" count="4" stride="2"><param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common></source>
+                <vertices id="v"><input semantic="POSITION" source="#p"/></vertices>
+                <triangles count="3"><input semantic="VERTEX" source="#v" offset="0"/><input semantic="TEXCOORD" source="#t" offset="1" set="1"/><p>0 0 1 1 2 2 0 0 1 1 3 3 1 1 3 3 2 2</p></triangles>
+              </mesh></geometry></library_geometries>
+              <library_visual_scenes><visual_scene id="s"><node id="n"><instance_geometry url="#g"/></node></visual_scene></library_visual_scenes>
+              <scene><instance_visual_scene url="#s"/></scene>
+            </COLLADA>
+            """);
+
+        var part = ModelImporter.Load(path).Parts.Should().ContainSingle().Subject;
+
+        part.Material.BaseMap!.Name.Should().EndWith("lion.png");
+        part.Vertices.Should().OnlyContain(vertex => vertex.TextureCoordinate == new Vector2(vertex.Position.X, 1 - vertex.Position.Y));
+    }
+
+    [Fact]
+    public void Load_LeavesTheImageNamedAfterTheModel_WhenThePartHasNoPlaceForIt()
+    {
+        using var folder = new TemporaryFolder();
+        folder.Write("lion.png");
+        var path = folder.Write("lion.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+
+        ModelImporter.Load(path).Parts.Should().OnlyContain(part => part.Material.BaseMap == null);
+    }
+
     [Fact]
     public void Load_TakesTheImageNamedAfterTheModel_WhenTheOtherIsMissing()
     {

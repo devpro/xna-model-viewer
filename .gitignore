@@ -21,3 +21,6 @@ TestResults
 
 # models from scripts/download_library.mjs
 /library/
+
+# download made by dotnet publish
+/dist/

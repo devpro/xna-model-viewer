@@ -7,13 +7,15 @@
 Opens a 3D model and shows it, with its materials, skeleton and animations.
 It started in 2008 with the XNA Framework, and now runs on [MonoGame](https://monogame.net/).
 
+![A car, a skull, a lamp, a lion, flowers in glass and a silk pouf in the viewer](gallery.png)
+
 ## Run
 
 The [.NET 10 SDK](https://dotnet.microsoft.com/download) is the only requirement to run the viewer.
 On Linux, it also needs glibc 2.43 or later, which Ubuntu has since 26.04.
 
 ```bash
-# downloads a library of about 1400 free models, once (1.2 GB, needs Node.js and git)
+# downloads a library of about 1500 free models, once (1.5 GB, needs Node.js and git)
 node scripts/download_library.mjs
 
 # opens the library
@@ -41,6 +43,9 @@ Kenney arena to shooter (5 packs)    | [Kenney](https://kenney.nl)              
 Babylon.js                           | [Babylon.js](https://github.com/BabylonJS/Assets) and others                     | CC-BY 4.0, or the one next to the model
 model-viewer                         | See its `ATTRIBUTIONS.md`                                                        | CC-BY or CC0
 VRM avatars                          | VirtualCast and [pixiv](https://github.com/vrm-c/vrm-specification)              | VRM Public License 1.0
+0 A.D. animals                       | [Wildfire Games](https://play0ad.com)                                            | CC-BY-SA 3.0
+Xonotic                              | [Team Xonotic](https://xonotic.org)                                              | [GPL 3.0 or later](https://github.com/xonotic/xonotic/blob/master/COPYING)
+FlightGear                           | [FlightGear](https://www.flightgear.org)                                         | GPL 2.0
 Old formats                          | [Assimp](https://github.com/assimp/assimp/tree/master/test/models) test files    | See the notes next to the models
 
 Any other folder of models that is put in `library` becomes a pack too.
@@ -92,6 +97,8 @@ The two skeletons need the same names of bones, whatever the size of the charact
 [Assimp](https://github.com/assimp/assimp) reads the files: FBX, glTF, VRM, OBJ, Collada, 3DS, STL, PLY, DirectX `.x`, Quake and more.
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
 Images are read in PNG, JPEG, TGA, BMP, PSD, GIF, DDS and WebP.
+They are found next to the model, or in the `textures` folder of a game, up to two folders above.
+A model that names no image takes the one with its own name.
 
 Metal and other shiny surfaces reflect the photo of a room, [Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall) by Sergej Majboroda (CC0).
 The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
@@ -111,3 +118,12 @@ The lamps of a file are off at first, and the viewer adjusts their strength, as 
 
 These parts of a model are not shown yet: DDS images in BC6H, which hold the light of a scene, and the surfaces of glTF that send the light back to where it comes from, as a road sign does (retroreflection).
 An FBX file older than 2011 must be converted first, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+The code is under the [MIT license](LICENSE).
+The models, the libraries and the photo of the room keep their own license, see [licenses](licenses/README.txt).
+
+The models of the gallery are by Eric Chadwick and Darmstadt Graphics Group (car, CC-BY 4.0), Vladimir Petkovic (skull, CC0),
+Darmstadt Graphics Group (lamp, CC-BY 4.0), [Wildfire Games](http://www.wildfiregames.com/) (lion, [CC-BY-SA 3.0](http://creativecommons.org/licenses/by-sa/3.0/)),
+Eric Chadwick and Rico Cilliers (flowers, CC0), Eric Chadwick and Wayfair (pouf, CC-BY 4.0).

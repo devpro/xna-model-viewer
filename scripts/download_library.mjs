@@ -4,7 +4,7 @@
 
 import { execFile } from 'node:child_process';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -31,6 +31,50 @@ const kenney = (name, repository, commit, folder = 'models') => ({
   patterns: ['/README.md', `/${folder}/`, '!*.import', '!*.tres', '!*.tscn', '!collision-*'],
   root: folder,
 });
+
+// gives each animal of 0 A.D. its image, which the game names in a file that no other program reads
+// leaves out the dragon, the oldest elephant, the walrus and the whale, whose files Assimp refuses
+const animals = {
+  animal_boar: 'animal_boar_01.png',
+  animal_lion: 'animal_lion.png',
+  animal_lioness: 'animal_lioness.png',
+  animal_tuna: 'animal_tuna.png',
+  bear: 'animal_bear_black.png',
+  bear_polar: 'animal_bear_white.png',
+  bull_a: 'animal_cattle_black.png',
+  camel: 'animal_camel_a.png',
+  cattle_female_a: 'animal_cattle_black_and_white.png',
+  chicken: 'animal_chicken.dds',
+  Croc: 'animal_crocodile.png',
+  crow: 'animal_crow.png',
+  deer_mesh: 'animal_deer_01.png',
+  donkey: 'animal_donkey.dds',
+  elephant_african_baby: 'animal-elephant-base-baby.dds',
+  elephant_african_bush: 'animal-elephant-base.dds',
+  elephant_asian_male: 'animal-elephant-asian-base.png',
+  fauna_hippopotamus: 'fauna_hippopotamus_01.png',
+  fox: 'animal_fox_arctic.png',
+  giraffe_adult: 'animal_giraffe.png',
+  giraffe_infant: 'animal_giraffe.png',
+  goat: 'animal_goat_grey.png',
+  hawk: 'animal_hawk.png',
+  muskox: 'animal_muskox.png',
+  peacock: 'animal_peacock.png',
+  pig: 'animal_pig_01.png',
+  rabbit_01: 'animal_rabbit_04.png',
+  rhino: 'animal_rhino.png',
+  seagull: 'animal_seagull.png',
+  shark: 'animal_shark.dds',
+  sheep: 'animal_sheep_a.dds',
+  tiger: 'animal_tiger.png',
+  wildebeest_adult: 'animal_wildebeest.dds',
+  wolf: 'animal_wolf_white.png',
+  zebra: 'animal_zebra.dds',
+  zebu: 'animal_zebu.png',
+};
+const animalArt = 'binaries/data/mods/public/art';
+const animalModels = `${animalArt}/meshes/skeletal`;
+const animalImages = `${animalArt}/textures/skins/skeletal`;
 
 const packs = [
   kayKit('Adventurers', 'Character-Pack-Adventures', '672074b73ba276876a19e8816ecdc5241817ab47', ['Characters/gltf', 'Assets/gltf']),
@@ -105,6 +149,43 @@ const packs = [
     root: 'samples',
   },
   {
+    name: '0 A.D. animals',
+    url: 'https://github.com/0ad/0ad',
+    commit: '61a3b9507d974084e6badb88a0826bd89a6d5b8b',
+    patterns: [`/${animalArt}/LICENSE.txt`,
+      ...Object.keys(animals).map(model => `/${animalModels}/${model}.dae`),
+      ...new Set(Object.values(animals).map(image => `/${animalImages}/${image}`))],
+    root: animalModels,
+    copies: [[`${animalArt}/LICENSE.txt`, `${animalModels}/LICENSE.txt`],
+      ...Object.entries(animals).map(([model, image]) => [`${animalImages}/${image}`, `${animalModels}/${model}${extname(image)}`])],
+  },
+  {
+    name: 'Xonotic',
+    url: 'https://github.com/xonotic/xonotic-data.pk3dir',
+    commit: '71039905714b83467fc01e12fc5e7c4d5b97d1db',
+    // leaves out the simpler copies for the distance, and the images that only the game combines
+    patterns: ['/models/player/*.iqm', '!*_lod?.iqm',
+      // leaves out the other weapons, which are in another format than their name tells
+      ...['campingrifle', 'fireball', 'hagar', 'hlac', 'hookgun', 'minelayer', 'nex', 'ok_shotgun', 'porto', 'seeker', 'shotgun', 'tuba', 'uzi']
+        .map(name => `/models/weapons/g_${name}.md3`),
+      ...['erebus', 'gak', 'gakarmor', 'ignis', 'ignishead', 'megaerebus', 'nyx', 'pyria', 'pyriahair', 'seraphina', 'shadowhead', 'umbra',
+        'sniperrifle', 'fireball', 'hagar', 'hlac_*', 'hookgun', 'minelayer', 'nexgun', 'weapons/ok_shotgun', 'portalgun', 'seeker', 'shotgun2',
+        'shotgun_sight', 'tuba', 'uzi']
+        .flatMap(name => [`/textures/${name}.tga`, `/textures/${name}.jpg`]),
+      ...['norm', 'gloss', 'glow', 'reflect', 'shirt', 'pants', 'luma', 'simple'].map(use => `!*_${use}.*`)],
+    root: 'models',
+    copies: [['textures', 'models/textures']],
+  },
+  {
+    name: 'FlightGear',
+    url: 'https://gitlab.com/flightgear/fgdata',
+    commit: '0a8a21f520c7939b44eb23ab0dd8641b8126baf1',
+    patterns: ['/LICENSE.md', ...['Aircraft', 'Maritime/Civilian', 'Maritime/Military', 'Transport'].map(name => `/Models/${name}/`), '!*.xml',
+      // are a lamp and ropes, which are nothing alone
+      '!strobe.*', '!towropes.*'],
+    root: 'Models',
+  },
+  {
     name: 'Old formats',
     url: 'https://github.com/assimp/assimp',
     commit: 'b4af70c194cb7a8d35a3f32e8fe464c28e9a6809',
@@ -116,7 +197,7 @@ const packs = [
 ];
 
 // changes with the list of files too, so that an edit of this script updates the library
-const getVersion = pack => [pack.commit, ...pack.patterns, JSON.stringify(pack.renames ?? {})].join('\n');
+const getVersion = pack => [pack.commit, ...pack.patterns, JSON.stringify(pack.renames ?? {}), ...(pack.copies ?? []).map(String)].join('\n');
 
 async function isCurrent(pack) {
   try {
@@ -154,6 +235,11 @@ async function download(pack) {
     // keeps the license next to the models
     for (const file of stdout.split('\n').filter(line => /^H (LICENSE|README)(\.\w+)?$/.test(line)).map(line => line.slice(2))) {
       await cp(join(clone, file), join(content, file));
+    }
+
+    // comes before the renames, because it can take a file from outside of the models
+    for (const [from, to] of pack.copies ?? []) {
+      await cp(join(clone, from), join(clone, to), { recursive: true });
     }
 
     for (const [from, to] of Object.entries(pack.renames ?? {})) {

@@ -85,6 +85,12 @@ public sealed class ModelImporter
             using var context = new AssimpContext();
             context.SetConfig(new NormalSmoothingAngleConfig(SmoothingAngle));
             var scene = context.ImportFile(path, Steps);
+            // reads the file again without joining the vertices, because Assimp then mixes the coordinates that follow an empty set
+            if (scene.Meshes.Exists(mesh => !mesh.HasTextureCoords(0) && mesh.HasTextureCoords(1)))
+            {
+                scene = context.ImportFile(path, Steps & ~PostProcessSteps.JoinIdenticalVertices);
+            }
+
             return new ModelImporter(scene, path).Convert();
         }
         catch (AssimpException exception)
@@ -105,6 +111,13 @@ public sealed class ModelImporter
         // leaves out a material that no part uses, because its missing images would give a warning for nothing
         var used = _scene.Meshes.Select(mesh => mesh.MaterialIndex).ToHashSet();
         var materials = _scene.Materials.Select((material, i) => used.Contains(i) ? ReadMaterial(material) : new ModelMaterial(material.Name)).ToList();
+        if (FindOwnImage(used) is { } image)
+        {
+            // shows the image as it is, because the color of the material stands for the missing link
+            var place = used.First();
+            materials[place] = materials[place] with { BaseMap = image, Color = Vector3.One, AlphaMode = AlphaMode.Unknown };
+        }
+
         var file = _isGltf ? OpenGltf() : null;
         var shown = _meshes.Where(entry => _scene.Meshes[entry.Mesh].PrimitiveType.HasFlag(PrimitiveType.Triangle)).ToList();
         IReadOnlyList<(string Name, int?[] Materials)> variants = [];
@@ -140,6 +153,17 @@ public sealed class ModelImporter
         }
 
         return scene;
+    }
+
+    /// <summary>
+    /// Gives the image named after the model when the file names none, as a game that keeps this link in a file of its own.
+    /// </summary>
+    private ModelImage? FindOwnImage(HashSet<int> used)
+    {
+        // needs a single material, because nothing tells which one the image is for, and leaves out glTF, which always names its images
+        var isPlain = !_isGltf && used.Count == 1 && !_scene.Materials[used.First()].GetAllMaterialTextures().Any()
+                      && _scene.Meshes.All(mesh => mesh.HasTextureCoords(0) || mesh.HasTextureCoords(1));
+        return isPlain && TextureFinder.Find(_folder, _fileName) is { } file ? new ModelImage(file, File.ReadAllBytes(file)) : null;
     }
 
     /// <summary>
@@ -378,8 +402,10 @@ public sealed class ModelImporter
 
     private static Vector2[] ReadCoordinates(Mesh mesh, int set)
     {
+        // turns the image over here when the first set is missing, because Assimp stops at the first empty set
+        var isLeftOver = !mesh.HasTextureCoords(0);
         return mesh.HasTextureCoords(set)
-            ? [.. mesh.TextureCoordinateChannels[set].Select(value => new Vector2(value.X, value.Y))]
+            ? [.. mesh.TextureCoordinateChannels[set].Select(value => new Vector2(value.X, isLeftOver ? 1 - value.Y : value.Y))]
             : new Vector2[mesh.VertexCount];
     }
 
@@ -388,7 +414,8 @@ public sealed class ModelImporter
         var colors = mesh.HasVertexColors(0) ? mesh.VertexColorChannels[0] : null;
         // ignores colors that are all black, which some exporters write for a mesh that nobody painted
         var hasColors = colors is not null && colors.Exists(color => color.X > 0 || color.Y > 0 || color.Z > 0);
-        var coordinates = ReadCoordinates(mesh, 0);
+        // takes the second set when it is alone, as some exporters of Collada number it from one
+        var coordinates = ReadCoordinates(mesh, mesh.HasTextureCoords(0) ? 0 : 1);
         // repeats the first set, because a material can name a second one that the mesh does not have
         var secondCoordinates = mesh.HasTextureCoords(1) ? ReadCoordinates(mesh, 1) : coordinates;
         var vertices = new ModelVertex[mesh.VertexCount];
