@@ -156,7 +156,27 @@ public sealed class ModelImporterTest : IDisposable
 
         scene.Parts[0].Material.BaseMap!.Name.Should().EndWith("paint.png");
         scene.Parts[0].Material.NormalMap!.Name.Should().EndWith("relief.png");
-        scene.Warnings.Should().ContainSingle().Which.Should().Contain("reflections");
+        scene.Parts[0].Material.AlphaMode.Should().Be(AlphaMode.Unknown, "the image has to be looked at");
+        scene.Warnings.Should().Equal("The image of the reflections is not shown on Paint");
+    }
+
+    [Fact]
+    public void Load_GivesOneWarningForTheReflectionsOfADirectXModel()
+    {
+        const string Material = """
+            Material NAME {
+              1.0;1.0;1.0;1.0;; 8.0; 0.0;0.0;0.0;; 0.0;0.0;0.0;;
+              EffectInstance { "car.fx"; EffectParamString { "reflectionCubeTexture"; "sky.dds"; } }
+            }
+
+            """;
+        var path = _folder.Write("car.x", "xof 0303txt 0032\n" + Material.Replace("NAME", "Paint") + Material.Replace("NAME", "Glass") + """
+            Mesh { 4; 0.0;0.0;0.0;, 1.0;0.0;0.0;, 0.0;1.0;0.0;, 1.0;1.0;0.0;; 2; 3;0,1,2;, 3;1,3,2;;
+              MeshMaterialList { 2; 2; 0, 1;; { Paint } { Glass } }
+            }
+            """);
+
+        ModelImporter.Load(path).Warnings.Should().ContainSingle().Which.Should().Match("*reflections*2 materials*");
     }
 
     [Fact]

@@ -56,6 +56,31 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Theory]
+    [InlineData("my%20color.png", "my color.png")]
+    [InlineData("my%20color.png", "my%20color.png")]
+    [InlineData("100%.png", "100%.png")]
+    public void Load_FindsAnImageOfGltfWithASpaceInItsName(string uri, string file)
+    {
+        _folder.Write(file);
+        var path = _folder.Write("space.gltf", $$"""
+            {
+              "asset": { "version": "2.0" }, "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
+              "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
+              "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA" }],
+              "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+              "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0] }],
+              "images": [{ "uri": "{{uri}}" }], "textures": [{ "source": 0 }],
+              "materials": [{ "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 } } }]
+            }
+            """);
+
+        var scene = ModelImporter.Load(path);
+
+        scene.Warnings.Should().BeEmpty();
+        scene.Parts[0].Material.BaseMap!.Name.Should().EndWith(file);
+    }
+
+    [Theory]
     [InlineData("\"name\": \"shell\"", true)]
     [InlineData("\"doubleSided\": true", false)]
     public void Load_ReadsTheSidesOfGltf(string json, bool isSingleSided)

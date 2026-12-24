@@ -67,8 +67,9 @@ public static class TextureLoader
             between += pixels[i] is >= Clear and <= Solid ? 1 : 0;
         }
 
-        // leaves out an image that is nearly all clear, because its alpha is then more likely unused than a shape
-        return clear > count * 0.01f && clear < count * 0.98f && between < count * 0.1f;
+        // leaves out an image that is nearly all clear, because its alpha then marks something else, such as the paint of a car
+        // takes its limits from the models of the library: a wake that is 92% clear, a car that is 93%, and leaves with 12% of soft edge
+        return clear > count * 0.01f && clear < count * 0.925f && between < count * 0.15f;
     }
 
     private static bool IsWebp(ReadOnlySpan<byte> file)

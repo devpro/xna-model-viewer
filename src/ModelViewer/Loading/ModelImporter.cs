@@ -199,6 +199,7 @@ public sealed class ModelImporter
         }
 
         var effects = DirectXEffects.Read(_path);
+        var reflecting = new List<string>();
         foreach (var place in used)
         {
             var material = materials[place];
@@ -213,12 +214,19 @@ public sealed class ModelImporter
                 BaseMap = baseMap,
                 // shows the image as it is when the color would turn it black
                 Color = baseMap is not null && material.Color == Vector3.Zero ? Vector3.One : material.Color,
+                AlphaMode = baseMap is not null && material.AlphaMode == AlphaMode.Opaque ? AlphaMode.Unknown : material.AlphaMode,
                 NormalMap = material.NormalMap ?? (images.Normal is { } normal ? ReadImage(normal, isColor: false) : null)
             };
             if (images.HasReflections)
             {
-                _warnings.Add($"The image of the reflections is not shown on {material.Name}");
+                reflecting.Add(material.Name);
             }
+        }
+
+        // gives one line only, because every material of a game can have the same reflections
+        if (reflecting.Count > 0)
+        {
+            _warnings.Add($"The image of the reflections is not shown on {(reflecting.Count == 1 ? reflecting[0] : $"{reflecting.Count} materials")}");
         }
     }
 
@@ -835,7 +843,9 @@ public sealed class ModelImporter
     private ModelImage? ReadImageFile(string path, bool isColor)
     {
         // falls back on the image named after the model, as Quake models do without naming it
-        if ((TextureFinder.Find(_folder, path) ?? (isColor ? TextureFinder.Find(_folder, _fileName) : null)) is { } file)
+        // looks for the name as it is first, because many exporters forget to write a space as glTF asks
+        var found = TextureFinder.Find(_folder, path) ?? (_isGltf ? TextureFinder.Find(_folder, Uri.UnescapeDataString(path)) : null);
+        if ((found ?? (isColor ? TextureFinder.Find(_folder, _fileName) : null)) is { } file)
         {
             return new ModelImage(file, File.ReadAllBytes(file));
         }

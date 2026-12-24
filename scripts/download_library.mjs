@@ -3,7 +3,7 @@
 // Needs only Node.js and git: git verifies every file, because each pack is pinned to a commit.
 
 import { execFile } from 'node:child_process';
-import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -96,6 +96,100 @@ const godotDemos = {
   'truck_town/vehicles/meshes/meshes.glb': 'trucks.glb',
 };
 
+const shooterModels = ['player/model/player.glb', 'enemies/red_robot/model/red_robot.glb', 'level/forklift/flying_forklift.glb',
+  ...['core', 'props', 'structure'].map(name => `level/geometry/models/${name}.glb`)];
+
+async function listFiles(folder, extension) {
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  return entries.filter(entry => entry.isFile() && entry.name.toLowerCase().endsWith(extension)).map(entry => join(entry.parentPath, entry.name));
+}
+
+// turns the .obj files whose top is Z, because this format does not tell it and the viewer takes Y
+async function turnUp(clone, content) {
+  for (const file of await listFiles(content, '.obj')) {
+    // reads each byte as a letter, so that the other lines stay the same whatever their encoding
+    const text = await readFile(file, 'latin1');
+    await writeFile(file, text.replace(/^(vn?[ \t]+)(\S+)[ \t]+(\S+)[ \t]+(\S+)/gm,
+      (_, start, x, y, z) => `${start}${x} ${z} ${y.startsWith('-') ? y.slice(1) : `-${y}`}`), 'latin1');
+  }
+}
+
+// reads a material of Godot, and gives the same one for glTF
+function readGodotMaterial(text, addTexture) {
+  const images = Object.fromEntries([...text.matchAll(/^\[ext_resource type="Texture2D".* path="res:\/\/([^"]+)" id="([^"]+)"/gm)].map(match => [match[2], match[1]]));
+  const values = Object.fromEntries([...text.matchAll(/^(\w+) = (.+)$/gm)].map(match => [match[1], match[2].trim()]));
+  const number = (name, fallback) => values[name] === undefined ? fallback : Number(values[name]);
+  // brings the colors to the linear ones of glTF, but not the alpha
+  const color = (name, fallback) => (values[name]?.match(/[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? fallback).map((value, i) => i < 3 ? value ** 2.2 : value);
+  const texture = name => {
+    const image = images[values[name]?.match(/ExtResource\("([^"]+)"\)/)?.[1]];
+    return image && { index: addTexture(image) };
+  };
+  const isOn = name => values[name] === 'true';
+  const emissiveTexture = isOn('emission_enabled') ? texture('emission_texture') : undefined;
+  return {
+    pbrMetallicRoughness: {
+      baseColorFactor: color('albedo_color', [1, 1, 1, 1]),
+      baseColorTexture: texture('albedo_texture'),
+      metallicFactor: number('metallic', 0),
+      roughnessFactor: number('roughness', 1),
+      // holds the roughness and the metal in the same places as glTF
+      metallicRoughnessTexture: texture('roughness_texture'),
+    },
+    normalTexture: isOn('normal_enabled') && texture('normal_texture') ? { ...texture('normal_texture'), scale: number('normal_scale', 1) } : undefined,
+    occlusionTexture: isOn('ao_enabled') ? texture('ao_texture') : undefined,
+    emissiveTexture,
+    emissiveFactor: !isOn('emission_enabled') ? undefined : emissiveTexture ? [1, 1, 1] : color('emission', [0, 0, 0]).slice(0, 3),
+    alphaMode: number('transparency', 0) > 0 ? 'BLEND' : 'OPAQUE',
+    doubleSided: number('cull_mode', 0) === 2,
+  };
+}
+
+// gives the models of a Godot game their materials, which the game keeps in files of its own
+async function addGodotMaterials(clone, content) {
+  const materials = new Map();
+  for (const file of await listFiles(clone, '.tres')) {
+    const text = await readFile(file, 'utf8');
+    // follows the name of the file, because the one inside is not always the one of the model
+    if (text.includes('type="StandardMaterial3D"')) {
+      materials.set(basename(file, '.tres'), text);
+    }
+  }
+
+  const used = new Set();
+  for (const file of await listFiles(content, '.glb')) {
+    const data = await readFile(file);
+    const end = 20 + data.readUInt32LE(12);
+    const model = JSON.parse(data.toString('utf8', 20, end));
+    const addTexture = image => {
+      used.add(image);
+      model.images ??= [];
+      model.textures ??= [];
+      const uri = `textures/${encodeURIComponent(basename(image))}`;
+      let source = model.images.findIndex(entry => entry.uri === uri);
+      if (source < 0) {
+        source = model.images.push({ uri }) - 1;
+      }
+
+      const index = model.textures.findIndex(entry => entry.source === source);
+      return index < 0 ? model.textures.push({ source }) - 1 : index;
+    };
+    model.materials = model.materials?.map(({ name }) => ({ name, ...materials.has(name) && readGodotMaterial(materials.get(name), addTexture) }));
+
+    const text = Buffer.from(JSON.stringify(model));
+    // fills the end with spaces, because each part of a .glb has a size that is a multiple of four
+    const json = Buffer.concat([text, Buffer.alloc(-text.length & 3, ' ')]);
+    const head = Buffer.from(data.subarray(0, 20));
+    head.writeUInt32LE(20 + json.length + data.length - end, 8);
+    head.writeUInt32LE(json.length, 12);
+    await writeFile(file, Buffer.concat([head, json, data.subarray(end)]));
+  }
+
+  for (const image of used) {
+    await cp(join(clone, image), join(content, 'textures', basename(image)));
+  }
+}
+
 const packs = [
   kayKit('Adventurers', 'Character-Pack-Adventures', '672074b73ba276876a19e8816ecdc5241817ab47', ['Characters/gltf', 'Assets/gltf']),
   kayKit('Skeletons', 'Character-Pack-Skeletons', '15b62b9bad122f72926c10fb14d622c73819fa54', ['Characters/gltf', 'Assets/gltf']),
@@ -114,8 +208,10 @@ const packs = [
     // keeps the license of each model next to it, because they differ
     patterns: ['/Models/*/glTF-Binary/', '/Models/*/LICENSE.md',
       // are not there as a single file
-      ...['FlightHelmet', 'IridescenceDielectricSpheres', 'IridescenceMetallicSpheres', 'MandarinOrange', 'SciFiHelmet', 'SheenCloth', 'Sponza',
-        'StainedGlassLamp', 'Suzanne', 'TextureTransformTest'].map(name => `/Models/${name}/glTF/`)],
+      ...['AnimatedCube', 'AnimatedTriangle', 'BoomBoxWithAxes', 'Box With Spaces', 'Cameras', 'Cube', 'EnvironmentTest', 'FlightHelmet',
+        'IridescenceDielectricSpheres', 'IridescenceMetallicSpheres', 'MandarinOrange', 'MeshPrimitiveModes', 'MultipleScenes', 'PrimitiveModeNormalsTest',
+        'SciFiHelmet', 'SheenCloth', 'SimpleMaterial', 'SimpleMeshes', 'SimpleMorph', 'SimpleSkin', 'SimpleSparseAccessor', 'SimpleTexture', 'Sponza',
+        'StainedGlassLamp', 'Suzanne', 'TextureTransformTest', 'Triangle', 'TriangleWithoutIndices', 'TwoSidedPlane'].map(name => `/Models/${name}/glTF/`)],
     root: 'Models',
   },
   {
@@ -241,17 +337,18 @@ const packs = [
       // name an image that is not there, which Assimp refuses
       '!/*_part/meshes/'],
     root: '.',
+    fix: turnUp,
   },
   {
     name: 'Godot shooter',
     url: 'https://github.com/godotengine/tps-demo',
     commit: 'a82f15448e9b015440d3bbdf5e10801b260c4e9f',
     // leaves out the lamps and the flashes, which are nothing alone
-    patterns: ['/LICENSE.md', '/player/model/player.glb', '/enemies/red_robot/model/red_robot.glb', '/level/forklift/flying_forklift.glb',
-      ...['core', 'props', 'structure'].map(name => `/level/geometry/models/${name}.glb`)],
+    patterns: ['/LICENSE.md', ...shooterModels.map(file => `/${file}`), '/player/**/*.tres', '/enemies/**/*.tres', '/level/**/*.tres',
+      '/player/textures/*.png', '/enemies/red_robot/textures/*.png', '/level/forklift/*.png', '/level/textures/**/*.png'],
     root: 'models',
-    copies: ['player/model/player.glb', 'enemies/red_robot/model/red_robot.glb', 'level/forklift/flying_forklift.glb',
-      ...['core', 'props', 'structure'].map(name => `level/geometry/models/${name}.glb`)].map(file => [file, `models/${basename(file)}`]),
+    copies: shooterModels.map(file => [file, `models/${basename(file)}`]),
+    fix: addGodotMaterials,
   },
   {
     name: 'Godot demos',
@@ -314,7 +411,9 @@ const packs = [
 ];
 
 // changes with the list of files too, so that an edit of this script updates the library
-const getVersion = pack => [pack.commit, ...pack.patterns, JSON.stringify(pack.renames ?? {}), ...(pack.copies ?? []).map(String)].join('\n');
+const getVersion = pack => [
+  pack.commit, ...pack.patterns, JSON.stringify(pack.renames ?? {}), ...(pack.copies ?? []).map(String), ...pack.fix ? [String(pack.fix)] : [],
+].join('\n');
 
 async function isCurrent(pack) {
   try {
@@ -361,6 +460,8 @@ async function download(pack) {
     for (const [from, to] of pack.copies ?? []) {
       await cp(join(clone, from), join(clone, to), { recursive: true });
     }
+
+    await pack.fix?.(clone, content);
 
     for (const [from, to] of Object.entries(pack.renames ?? {})) {
       await rename(join(content, from), join(content, to));
