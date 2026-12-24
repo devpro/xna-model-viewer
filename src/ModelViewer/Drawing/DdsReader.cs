@@ -17,7 +17,7 @@ public static class DdsReader
     private const uint HasFourCc = 0x4;
     private const uint IsLuminance = 0x20000;
 
-    private enum Format
+    internal enum Format
     {
         Masks,
         Bc1,
@@ -51,18 +51,37 @@ public static class DdsReader
         }
 
         var (format, layout, start) = ReadFormat(file);
-        var data = file[Math.Min(start, file.Length)..];
         var pixels = new byte[width * height * 4];
+        ReadPixels(file[Math.Min(start, file.Length)..], format, layout, pixels, (int)width, (int)height);
+        return (pixels, (int)width, (int)height);
+    }
+
+    /// <summary>
+    /// Reads the pixels without the header, because a KTX2 file holds the same ones.
+    /// </summary>
+    internal static void ReadPixels(ReadOnlySpan<byte> data, Format format, Masks layout, byte[] pixels, int width, int height)
+    {
         if (format == Format.Masks)
         {
             ReadMasks(data, layout, pixels);
         }
         else
         {
-            ReadBlocks(data, format, pixels, (int)width, (int)height);
+            ReadBlocks(data, format, pixels, width, height);
         }
+    }
 
-        return (pixels, (int)width, (int)height);
+    /// <summary>
+    /// Gives the number of bytes of an image.
+    /// </summary>
+    internal static int GetSize(Format format, Masks layout, int width, int height)
+    {
+        return format == Format.Masks ? width * height * (layout.BitCount / 8) : (width + 3) / 4 * ((height + 3) / 4) * GetBlockSize(format);
+    }
+
+    private static int GetBlockSize(Format format)
+    {
+        return format is Format.Bc1 or Format.Bc4 ? 8 : 16;
     }
 
     private static uint ReadNumber(ReadOnlySpan<byte> file, int offset)
@@ -126,7 +145,7 @@ public static class DdsReader
         var size = layout.BitCount / 8;
         if (size is < 1 or > 4 || data.Length < pixels.Length / 4 * size)
         {
-            throw new InvalidDataException("the DDS file is cut");
+            throw new InvalidDataException("the image is cut");
         }
 
         for (var i = 0; i < pixels.Length / 4; i++)
@@ -157,11 +176,11 @@ public static class DdsReader
 
     private static void ReadBlocks(ReadOnlySpan<byte> data, Format format, byte[] pixels, int width, int height)
     {
-        var size = format is Format.Bc1 or Format.Bc4 ? 8 : 16;
+        var size = GetBlockSize(format);
         var (columns, rows) = ((width + 3) / 4, (height + 3) / 4);
         if (data.Length < (long)columns * rows * size)
         {
-            throw new InvalidDataException("the DDS file is cut");
+            throw new InvalidDataException("the image is cut");
         }
 
         Span<byte> block = stackalloc byte[64];
@@ -279,5 +298,5 @@ public static class DdsReader
         }
     }
 
-    private readonly record struct Masks(int BitCount, uint Red, uint Green, uint Blue, uint Alpha);
+    internal readonly record struct Masks(int BitCount, uint Red, uint Green, uint Blue, uint Alpha);
 }

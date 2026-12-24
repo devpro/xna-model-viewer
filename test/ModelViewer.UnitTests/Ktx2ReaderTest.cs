@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
 using AwesomeAssertions;
 using ModelViewer.Drawing;
 using ModelViewer.Loading;
@@ -60,6 +62,51 @@ public class Ktx2ReaderTest
         FluentActions.Invoking(() => Ktx2Reader.Read(file)).Should().Throw<NotSupportedException>().WithMessage("*134*");
     }
 
+    [Theory]
+    // are the numbers of Vulkan, with the two pixels that they give
+    [InlineData(9, "0AFF", "0A0A0AFF", "FFFFFFFF")]
+    [InlineData(16, "0A14FF28", "0A1400FF", "FF2800FF")]
+    [InlineData(29, "0A141EFF2832", "0A141EFF", "FF2832FF")]
+    [InlineData(30, "0A141EFF2832", "1E140AFF", "3228FFFF")]
+    [InlineData(43, "0A141E28FF283246", "0A141E28", "FF283246")]
+    [InlineData(50, "0A141E28FF283246", "1E140A28", "3228FF46")]
+    // has the clear color in its second pixel, which is black when the format has no alpha
+    [InlineData(131, "1F0000F80C000000", "0000FFFF", "000000FF")]
+    [InlineData(134, "1F0000F80C000000", "0000FFFF", "00000000")]
+    [InlineData(137, "80000000000000001F0000F800000000", "0000FF80", "0000FF80")]
+    [InlineData(139, "8000000000000000", "808080FF", "808080FF")]
+    [InlineData(146, "4B6304F69562E168FF4199EA1FB201B0", "6AD862FF", null)]
+    public void Read_KnowsTheOtherFormats(uint format, string data, string first, string? second)
+    {
+        var plain = Convert.FromHexString(data);
+        using var stream = new MemoryStream();
+        using (var packer = new ZLibStream(stream, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            packer.Write(plain);
+        }
+
+        using var zstd = new ZstdSharp.Compressor();
+        foreach (var file in new[] { Create(format, 0, plain), Create(format, 2, zstd.Wrap(plain).ToArray()), Create(format, 3, stream.ToArray()) })
+        {
+            var pixels = Ktx2Reader.Read(file).Pixels;
+
+            pixels.Should().HaveCount(8);
+            Convert.ToHexString(pixels, 0, 4).Should().Be(first);
+            Convert.ToHexString(pixels, 4, 4).Should().Be(second ?? Convert.ToHexString(pixels, 4, 4));
+        }
+    }
+
+    [Fact]
+    public void Read_ExplainsAnotherFormatThatIsDamaged()
+    {
+        foreach (var packing in new uint[] { 0, 2, 3 })
+        {
+            FluentActions.Invoking(() => Ktx2Reader.Read(Create(43, packing, [1, 2, 3]))).Should().Throw<InvalidDataException>();
+        }
+
+        FluentActions.Invoking(() => Ktx2Reader.Read(Create(97, 0, new byte[16]))).Should().Throw<NotSupportedException>().WithMessage("*97*");
+    }
+
     [Fact]
     public void Load_FindsAnImageThatOnlyTheExtensionNames()
     {
@@ -85,5 +132,27 @@ public class Ktx2ReaderTest
 
         scene.Warnings.Should().BeEmpty();
         scene.Parts.Should().ContainSingle().Subject.Material.BaseMap!.Name.Should().EndWith("color.ktx2");
+    }
+
+    /// <summary>
+    /// Makes an image of 2 x 1 pixels, with an empty description after the header.
+    /// </summary>
+    private static byte[] Create(uint format, uint packing, byte[] data)
+    {
+        const int descriptionStart = 104;
+        const int descriptionSize = 44;
+        var file = new byte[descriptionStart + descriptionSize + data.Length];
+        Convert.FromBase64String(Detailed).AsSpan(0, 12).CopyTo(file);
+        foreach (var (offset, value) in new[]
+                 {
+                     (12, format), (20, 2u), (24, 1u), (36, 1u), (40, 1u), (44, packing), (48, (uint)descriptionStart), (52, (uint)descriptionSize),
+                     (80, (uint)(descriptionStart + descriptionSize)), (88, (uint)data.Length)
+                 })
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(offset), value);
+        }
+
+        data.CopyTo(file, descriptionStart + descriptionSize);
+        return file;
     }
 }

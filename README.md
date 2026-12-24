@@ -111,7 +111,7 @@ The two skeletons need the same names of bones, whatever the size of the charact
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
 A glTF file can be packed with Draco or meshoptimizer, and store its numbers in fewer bits (`KHR_mesh_quantization`).
 Its surfaces are seen from one side or from both, as the file tells. The other formats always show both.
-Images are read in PNG, JPEG, TGA, BMP, PSD, GIF, DDS, WebP and KTX2 (Basis Universal).
+Images are read in PNG, JPEG, TGA, BMP, PSD, GIF, DDS, WebP and KTX2.
 They are found next to the model, or in the `textures` or `materials/textures` folder of a game, up to two folders above.
 A model that names no image takes the one with its own name.
 

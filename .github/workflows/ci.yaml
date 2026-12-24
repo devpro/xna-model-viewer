@@ -42,7 +42,7 @@ jobs:
     # needs glibc 2.43 or later for Assimp, which Ubuntu has since 26.04
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # does not call the workflow of the code quality again, because its artifacts have the same names in each call
+    # does not call the workflow of the code quality, because it would lint and list the packages again, and only the tests can differ on Linux
     steps:
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
