@@ -15,3 +15,9 @@ TestResults
 
 # Visual Studio local folder
 .vs
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# models from scripts/download_library.mjs
+/library/

@@ -1,0 +1,8 @@
+# ref. https://github.com/DavidAnson/markdownlint-cli2
+gitignore: true
+ignores:
+  - "CLAUDE.md"
+config:
+  default: true
+  MD013:
+    line_length: 240

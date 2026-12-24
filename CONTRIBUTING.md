@@ -33,31 +33,40 @@ MonoGame Shared Library Project             | mgshared          | MonoGame/Games
 MonoGame Windows Desktop Application        | mgwindowsdx       | MonoGame/Games/Desktop/Windows
 -->
 
-## Backlog
-
-<!-- Todo 2008-12-30 -->
-
-Add new basic functionalities:
-
-- always resize the model to a unitary size
-- font support with at least coordinates and frame rate
-- build the bounding sphere around the model
-
-Change behavior:
-
-- handle keyboard input to move the model
-
-Fix problem:
-
-- better display, delimited string length and number format
-
-## Quality checks
+## Build and test
 
 ```bash
-dotnet format
-docker run --rm -v "$(pwd)":/data cytopia/yamllint .
-docker run --rm -v "$(pwd)":/workdir davidanson/markdownlint-cli2 "**/*.md"
+dotnet build
+dotnet test
 ```
+
+## Options of the viewer
+
+These options come after `--`, with the path of a model.
+
+Option                | Effect
+----------------------|--------------------------------------------------------------
+`--screenshot <file>` | Ignores the keyboard and the mouse, saves a PNG file, then exits
+`--frames 60`         | Sets the number of updates before the screenshot
+`--press B,W`         | Presses keys one after the other, before the screenshot
+`--click 90x60,r9x9`  | Clicks after the keys, at places in pixels, with `r` for the right button
+
+## Material shader
+
+`src/ModelViewer/Drawing/Shaders/Material.fx` gives the color of each pixel, and its comments explain each step.
+The key M of the viewer shows what each map holds.
+
+The compiled file is in git, so that a build needs no shader compiler.
+After a change, this command compiles it again, on Windows:
+
+```bash
+dotnet tool restore
+dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing/Shaders/Material.mgfxo /Profile:OpenGL
+```
+
+## Roadmap
+
+1. Draw the other extra layers of glTF, such as the light that a road sign sends back to where it comes from (retroreflection).
 
 ## Inspirations
 
@@ -71,3 +80,8 @@ edit the file manually to fix the relative path (replace ".." by ".")
 <!--
 C:\Program Files\Autodesk\FBX\FBX Converter\2013.3\samples
 -->
+
+## Run the pipeline locally
+
+[IstarCI](https://github.com/devpro/istarci) runs the GitHub Actions pipeline in Docker before the push.
+`istarci add` and `istarci install-hook` set it up for this repository.
