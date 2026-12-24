@@ -40,7 +40,7 @@ jobs:
         working-directory: dist
         run: sha256sum xna-model-viewer-win-x64.zip xna-model-viewer-linux-x64.tar.gz > checksums.txt
       - name: Publish the release
-        uses: devpro/github-workflow-parts/actions/github-release/publish@cab5721c896a7929bb84381a391df161e70facc9
+        uses: devpro/github-workflow-parts/actions/github-release/publish@1aff051c0cb2a678cd2e05146f1cf38aca084f5d
         with:
           tag: ${{ github.ref_name }}
           files: |
