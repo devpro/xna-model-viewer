@@ -3,7 +3,8 @@
 // Needs only Node.js and git: git verifies every file, because each pack is pinned to a commit.
 
 import { execFile } from 'node:child_process';
-import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -30,6 +31,16 @@ const kenney = (name, repository, commit, folder = 'models') => ({
   // keeps the page that gives the license of the models, which is not the one of the code
   patterns: ['/README.md', `/${folder}/`, '!*.import', '!*.tres', '!*.tscn', '!collision-*'],
   root: folder,
+});
+
+// takes the full kits from a copy, because the site of Kenney has no fixed link to a kit
+const kenneyKit = (name, kit, folder) => ({
+  name: `Kenney ${name}`,
+  url: 'https://github.com/ETdoFresh/kenney.nl',
+  commit: '45df48c4d45f8716216b1a9e22df0b69cd9f5932',
+  patterns: [`/${kit}/License.txt`, `/${kit}/${folder}/`, '!*.fbx', '!*.mat', '!*.3ds'],
+  root: `${kit}/${folder}`,
+  copies: [[`${kit}/License.txt`, `${kit}/${folder}/License.txt`]],
 });
 
 // gives each animal of 0 A.D. its image, which the game names in a file that no other program reads
@@ -98,6 +109,16 @@ const godotDemos = {
 
 const shooterModels = ['player/model/player.glb', 'enemies/red_robot/model/red_robot.glb', 'level/forklift/flying_forklift.glb',
   ...['core', 'props', 'structure'].map(name => `level/geometry/models/${name}.glb`)];
+
+const strideModels = [
+  ['samples/Games/SpaceEscape/Resources/model', 'Space Escape'],
+  ['samples/Templates/Packs/mannequinModel/Resources', 'Mannequin'],
+  ['samples/Templates/Packs/PrototypingBlocks/Resources', 'Blocks'],
+  ['samples/Templates/Packs/SamplesAssetPackage/Resources', 'Props'],
+  ['sources/data/tests/knight/scenes', 'Knight'],
+  ['sources/data/tests/knight/sourceimages', 'Knight/textures'],
+  ['sources/data/tests/megalodon', 'Megalodon'],
+];
 
 async function listFiles(folder, extension) {
   const entries = await readdir(folder, { recursive: true, withFileTypes: true });
@@ -408,6 +429,38 @@ const packs = [
       '!invalid/', '!malformed*'],
     root: 'test/models',
   },
+  kenneyKit('3D roads', 'kenney_3droadpack_updated', 'Models/gLTF'),
+  kenneyKit('buildings', 'kenney_modularbuildings_updated', 'Models/glTF'),
+  kenneyKit('cars', 'carkit_v1.4', 'Models/GLTF format'),
+  kenneyKit('castle', 'castle-kit-1.0', 'Models'),
+  kenneyKit('fantasy town', 'fantasy-town-kit-1.0', 'Models/GLTF format'),
+  kenneyKit('food', 'foodKit_v1.2', 'Models/GLTF format'),
+  kenneyKit('furniture', 'furniturekit_updated', 'Models/GLTF format'),
+  kenneyKit('graveyard', 'kenney_graveyardkit_3', 'Models/GLTF format'),
+  kenneyKit('hexagons', 'kenney_hexagonkit_1', 'Models/GLTF format'),
+  kenneyKit('holidays', 'kenney_holidaypack', 'Models/GLTF format'),
+  kenneyKit('minigolf', 'minigolf-kit-2.0', 'Models/GLTF format'),
+  kenneyKit('nature', 'kenney_natureKit_2.1', 'Models/GLTF format'),
+  kenneyKit('pirates', 'kenney_piratekit_1.1', 'Models/glTF format'),
+  kenneyKit('platforms', 'kenney_platformerkit', 'Models/GLTF format'),
+  kenneyKit('race tracks', 'kenney_racingkit2', 'Models/GLTF format'),
+  kenneyKit('space', 'space-kit-1.0', 'Models'),
+  kenneyKit('tower defense', 'tower-defense-kit-1', 'Models/GLTF format'),
+  kenneyKit('watercraft', 'kenney_watercraft_updated', 'Models/glTF'),
+  {
+    name: 'Stride',
+    url: 'https://github.com/stride3d/stride',
+    commit: 'ab43b334a7fe8c10fc449cc364de8fe3ff2f0ead',
+    patterns: ['/LICENSE.md', ...strideModels.map(([from]) => `/${from}/`), '!*.max', '!/sources/**/mannequinModel.fbx'],
+    root: 'models',
+    copies: [
+      ...strideModels.map(([from, to]) => [from, `models/${to}`]),
+      // gives the images the names that the models ask for
+      ...[['normalmapUpper', 'Upper [Normal]'], ['normalmapLower', 'Lower [Normal]'], ['normalmapMachinegun', 'Machinegun[Normal]']].map(([from, to]) =>
+        [`samples/Templates/Packs/mannequinModel/Resources/Textures/${from}.png`, `models/Mannequin/Textures/${to}.png`]),
+    ],
+    lfs: 'https://media.githubusercontent.com/media/stride3d/stride',
+  },
 ];
 
 // changes with the list of files too, so that an edit of this script updates the library
@@ -423,6 +476,39 @@ async function isCurrent(pack) {
   }
 }
 
+// replaces each pointer of Git LFS by its file, so that nobody has to install Git LFS
+// verifies the file, because git only verifies the pointer
+async function downloadLargeFiles(pack, clone, files) {
+  const queue = [...files];
+  await Promise.all(Array.from({ length: parallelDownloads }, async () => {
+    for (let file = queue.shift(); file; file = queue.shift()) {
+      const handle = await open(join(clone, file));
+      const { buffer, bytesRead } = await handle.read(Buffer.alloc(200), 0, 200, 0).finally(() => handle.close());
+      const hash = buffer.toString('latin1', 0, bytesRead).match(/^version https:\/\/git-lfs[^\n]*\noid sha256:([0-9a-f]{64})\n/)?.[1];
+      if (!hash) {
+        continue;
+      }
+
+      const data = await fetchVerified(`${pack.lfs}/${pack.commit}/${file.split('/').map(encodeURIComponent).join('/')}`, hash);
+      await writeFile(join(clone, file), data);
+    }
+  }));
+}
+
+async function fetchVerified(url, hash) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`${url} gives the status ${response.status}`);
+  }
+
+  const data = Buffer.from(await response.arrayBuffer());
+  if (createHash('sha256').update(data).digest('hex') !== hash) {
+    throw new Error(`${url} does not have the expected SHA256`);
+  }
+
+  return data;
+}
+
 async function download(pack) {
   if (await isCurrent(pack)) {
     console.log(`${pack.name}: already there`);
@@ -431,7 +517,9 @@ async function download(pack) {
 
   const clone = join(library, `.${pack.name}.download`);
   const target = join(library, pack.name);
-  const git = (...args) => run('git', ['-C', clone, ...args], { maxBuffer: 64 * 1024 * 1024 });
+  // keeps the pointers of Git LFS even where it is installed, so that every computer does the same
+  const env = { ...process.env, GIT_LFS_SKIP_SMUDGE: '1' };
+  const git = (...args) => run('git', ['-C', clone, ...args], { maxBuffer: 64 * 1024 * 1024, env });
   console.log(`${pack.name}: downloading`);
   await rm(clone, { recursive: true, force: true });
   await mkdir(clone, { recursive: true });
@@ -454,6 +542,11 @@ async function download(pack) {
       if (content !== join(clone)) {
         await cp(join(clone, file), join(content, file));
       }
+    }
+
+    if (pack.lfs) {
+      const { stdout: names } = await git('ls-files', '-t', '-z');
+      await downloadLargeFiles(pack, clone, names.split('\0').filter(line => line.startsWith('H ')).map(line => line.slice(2)));
     }
 
     // comes before the renames, because it can take a file from outside of the models

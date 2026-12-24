@@ -88,6 +88,7 @@ Applies to Markdown, code comments, commit messages, command output, input descr
 - The models that open by default are in `src/ModelViewer/Models`, with their images.
 - A pack of `download_library.mjs` is pinned to a commit of the repository of its author, and its license allows the download.
   Its models are never committed.
+  A copy is allowed when the license allows it, and the author has no repository for these models.
 - A package version is set in `Directory.Packages.props` only, never in a project file.
 
 ## Commands

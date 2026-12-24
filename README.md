@@ -15,7 +15,7 @@ The [.NET 10 SDK](https://dotnet.microsoft.com/download) is the only requirement
 On Linux, it also needs glibc 2.43 or later, which Ubuntu has since 26.04.
 
 ```bash
-# downloads a library of about 3100 free models, once (5 GB, needs Node.js and git)
+# downloads a library of about 5200 free models, once (5 GB, needs Node.js and git)
 node scripts/download_library.mjs
 
 # opens the library
@@ -40,6 +40,7 @@ glTF samples                         | [Khronos Group](https://github.com/Khrono
 DirectX samples                      | [Microsoft](https://github.com/walbourn/directx-sdk-samples)                     | MIT
 Xbox samples                         | [Microsoft](https://github.com/microsoft/Xbox-GDK-Samples)                       | MIT
 Kenney arena to shooter (5 packs)    | [Kenney](https://kenney.nl)                                                      | CC0
+Kenney 3D roads to watercraft (18)   | [Kenney](https://kenney.nl), [copy](https://github.com/ETdoFresh/kenney.nl)      | CC0
 Babylon.js                           | [Babylon.js](https://github.com/BabylonJS/Assets) and others                     | CC-BY 4.0, or the one next to the model
 model-viewer                         | See its `ATTRIBUTIONS.md`                                                        | CC-BY or CC0
 VRM avatars                          | VirtualCast and [pixiv](https://github.com/vrm-c/vrm-specification)              | VRM Public License 1.0
@@ -49,6 +50,7 @@ FlightGear                           | [FlightGear](https://www.flightgear.org) 
 Polygonal Mind                       | [Polygonal Mind](https://github.com/ToxSam/cc0-models-Polygonal-Mind)            | CC0
 NASA                                 | [NASA](https://github.com/nasa/NASA-3D-Resources)                                | Free and without copyright, see its `README.md`
 XNA games                            | [Microsoft and others](https://github.com/SimonDarksideJ/XNAGameStudio)          | Ms-PL (Spacewar), free to use and share (Racing Game)
+Stride                               | [Stride](https://github.com/stride3d/stride)                                     | MIT
 Gazebo                               | [Open Robotics](https://github.com/osrf/gazebo_models) and others                | CC-BY 3.0
 Godot shooter                        | [Juan Linietsky and Fernando Calabró](https://github.com/godotengine/tps-demo)   | CC-BY 3.0
 Godot demos                          | [Godot Engine](https://github.com/godotengine/godot-demo-projects)               | MIT
