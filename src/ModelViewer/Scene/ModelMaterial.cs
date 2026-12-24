@@ -95,6 +95,11 @@ public sealed record ModelMaterial(string Name)
 
     public float AlphaCutoff { get; init; } = 0.5f;
 
+    /// <summary>
+    /// Gets if the surface is seen from its front only. A dark shell around a model uses it to draw an outline.
+    /// </summary>
+    public bool IsSingleSided { get; init; }
+
     public float Metallic { get; init; }
 
     public float Roughness { get; init; } = DefaultRoughness;

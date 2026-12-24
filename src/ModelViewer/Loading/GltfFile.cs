@@ -299,14 +299,20 @@ public sealed class GltfFile
         }
     }
 
-    private byte[] ReadView(int index)
+    /// <summary>
+    /// Reads a range of bytes by its number in the file.
+    /// </summary>
+    public byte[] ReadView(int index)
     {
         var view = Root.GetProperty("bufferViews")[index];
         return ReadBuffer(view.GetProperty("buffer").GetInt32())
             .AsSpan(Find(view, "byteOffset")?.GetInt32() ?? 0, view.GetProperty("byteLength").GetInt32()).ToArray();
     }
 
-    private byte[] ReadBuffer(int index)
+    /// <summary>
+    /// Reads a whole block of data, from the file or from the one beside it.
+    /// </summary>
+    public byte[] ReadBuffer(int index)
     {
         if (!_buffers.TryGetValue(index, out var data))
         {

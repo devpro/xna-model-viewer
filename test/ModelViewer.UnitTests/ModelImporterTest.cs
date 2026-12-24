@@ -131,6 +131,35 @@ public sealed class ModelImporterTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsTheImagesOfADirectXEffect()
+    {
+        _folder.Write("textures/paint.png");
+        _folder.Write("textures/relief.png");
+        var path = _folder.Write("models/car.x", """
+            xof 0303txt 0032
+            Material Paint {
+              1.0;1.0;1.0;1.0;; 8.0; 0.0;0.0;0.0;; 0.0;0.0;0.0;;
+              EffectInstance {
+                "..\\shaders\\Paint.fx";
+                EffectParamString { "diffuseTexture"; "..\\textures\\paint.tga"; }
+                EffectParamString { "normalTexture"; "..\\textures\\relief.tga"; }
+                EffectParamString { "reflectionCubeTexture"; "..\\textures\\sky.dds"; }
+              }
+            }
+            Mesh { 3; 0.0;0.0;0.0;, 1.0;0.0;0.0;, 0.0;1.0;0.0;; 1; 3;0,1,2;;
+              MeshTextureCoords { 3; 0.0;0.0;, 1.0;0.0;, 0.0;1.0;; }
+              MeshMaterialList { 1; 1; 0;; { Paint } }
+            }
+            """);
+
+        var scene = ModelImporter.Load(path);
+
+        scene.Parts[0].Material.BaseMap!.Name.Should().EndWith("paint.png");
+        scene.Parts[0].Material.NormalMap!.Name.Should().EndWith("relief.png");
+        scene.Warnings.Should().ContainSingle().Which.Should().Contain("reflections");
+    }
+
+    [Fact]
     public void Load_IgnoresAMaterialThatNoPartUses()
     {
         _folder.Write("two.mtl", "newmtl used\nKd 1 0 0\nnewmtl spare\nmap_Kd missing.png\n");

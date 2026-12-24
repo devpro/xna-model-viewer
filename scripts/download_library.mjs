@@ -4,7 +4,7 @@
 
 import { execFile } from 'node:child_process';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -76,6 +76,26 @@ const animalArt = 'binaries/data/mods/public/art';
 const animalModels = `${animalArt}/meshes/skeletal`;
 const animalImages = `${animalArt}/textures/skins/skeletal`;
 
+// gives each game of the XNA archive its models and its images
+const xnaGames = {
+  'Spacewar_4_0/Content/Models': 'Spacewar/models',
+  'Spacewar_4_0/Content/Textures': 'Spacewar/textures',
+  'XNA-4-Racing-Game-Kit-master/RacingGameWindows1/RacingGame/RacingGameContent/Models': 'Racing Game/models',
+  'XNA-4-Racing-Game-Kit-master/RacingGameWindows1/RacingGame/RacingGameContent/Textures': 'Racing Game/textures',
+};
+
+// names the models of the Godot demos, because several of their files have the same name
+const godotDemos = {
+  'ik/model/godot_battle_bot.dae': 'battle bot.dae',
+  'kinematic_character/models/mushroom.glb': 'mushroom.glb',
+  'platformer/enemy/enemy.glb': 'platformer enemy.glb',
+  'platformer/player/player.glb': 'platformer player.glb',
+  'ragdoll_physics/characters/mannequiny.glb': 'mannequiny.glb',
+  'squash_the_creeps/art/mob.glb': 'creep.glb',
+  'squash_the_creeps/art/player.glb': 'creep hunter.glb',
+  'truck_town/vehicles/meshes/meshes.glb': 'trucks.glb',
+};
+
 const packs = [
   kayKit('Adventurers', 'Character-Pack-Adventures', '672074b73ba276876a19e8816ecdc5241817ab47', ['Characters/gltf', 'Assets/gltf']),
   kayKit('Skeletons', 'Character-Pack-Skeletons', '15b62b9bad122f72926c10fb14d622c73819fa54', ['Characters/gltf', 'Assets/gltf']),
@@ -129,8 +149,7 @@ const packs = [
         'vintageDeskFan'].map(name => `/meshes/${name}/`),
       '/meshes/Buggy/glTF/', '/meshes/Georgia-Tech-Dragon/dragonUV.glb', '/meshes/Georgia-Tech-Dragon/licence.txt',
       '/meshes/graveYardPack/*/*.glb', '/meshes/villagePack/*/*.glb', '!*.babylon',
-      // is packed in a way that Assimp does not read
-      '!Road corner.glb'],
+    ],
     root: 'meshes',
   },
   {
@@ -186,6 +205,104 @@ const packs = [
     root: 'Models',
   },
   {
+    name: 'Polygonal Mind',
+    url: 'https://github.com/ToxSam/cc0-models-Polygonal-Mind',
+    commit: '56db2d4088512531a070d0bf3eb9d284d077528d',
+    patterns: ['/License.md', '/README.md', '/projects/'],
+    root: 'projects',
+    copies: [['License.md', 'projects/LICENSE.md']],
+  },
+  {
+    name: 'NASA',
+    url: 'https://github.com/nasa/NASA-3D-Resources',
+    commit: '11ebb4ee043715aefbba6aeec8a61746fad67fa7',
+    // leaves out the files for 3D printers, which take 2 GB and have no color
+    patterns: ['/README.md', '/3D Models/**/*.glb'],
+    root: '3D Models',
+  },
+  {
+    name: 'XNA games',
+    url: 'https://github.com/SimonDarksideJ/XNAGameStudio',
+    commit: 'd1f023ea170fa758270d7aa9ddb26efd4f3bcf93',
+    patterns: ['/Samples/Spacewar_4_0/Microsoft Permissive License.rtf', ...Object.keys(xnaGames).map(folder => `/Samples/${folder}/`),
+      // are in a version of FBX that Assimp refuses
+      '!*.fbx'],
+    root: 'models',
+    copies: [['Samples/Spacewar_4_0/Microsoft Permissive License.rtf', 'models/LICENSE.rtf'],
+      ...Object.entries(xnaGames).map(([from, to]) => [`Samples/${from}`, `models/${to}`])],
+  },
+  {
+    name: 'Gazebo',
+    url: 'https://github.com/osrf/gazebo_models',
+    commit: '8163eb4b5e7e21985c6591d1c0bfb56468c0093f',
+    patterns: ['/LICENSE', '/*/meshes/', '/*/materials/textures/', '!*.stl', '!*.STL',
+      // are in many files, which only the simulator puts together
+      ...['cessna', 'pr2', 'r2_description', 'robonaut', 'ur10'].flatMap(name => [`!/${name}/meshes/`, `!/${name}/materials/textures/`]),
+      // name an image that is not there, which Assimp refuses
+      '!/*_part/meshes/'],
+    root: '.',
+  },
+  {
+    name: 'Godot shooter',
+    url: 'https://github.com/godotengine/tps-demo',
+    commit: 'a82f15448e9b015440d3bbdf5e10801b260c4e9f',
+    // leaves out the lamps and the flashes, which are nothing alone
+    patterns: ['/LICENSE.md', '/player/model/player.glb', '/enemies/red_robot/model/red_robot.glb', '/level/forklift/flying_forklift.glb',
+      ...['core', 'props', 'structure'].map(name => `/level/geometry/models/${name}.glb`)],
+    root: 'models',
+    copies: ['player/model/player.glb', 'enemies/red_robot/model/red_robot.glb', 'level/forklift/flying_forklift.glb',
+      ...['core', 'props', 'structure'].map(name => `level/geometry/models/${name}.glb`)].map(file => [file, `models/${basename(file)}`]),
+  },
+  {
+    name: 'Godot demos',
+    url: 'https://github.com/godotengine/godot-demo-projects',
+    commit: '64e8cd6dd1495acf1dfa1461d632b9b18abeab0e',
+    patterns: ['/LICENSE.md', ...Object.keys(godotDemos).map(file => `/3d/${file}`)],
+    root: 'models',
+    copies: Object.entries(godotDemos).map(([from, to]) => [`3d/${from}`, `models/${to}`]),
+  },
+  {
+    name: 'GDQuest',
+    url: 'https://github.com/gdquest-demos/godot-4-3D-Characters',
+    commit: 'e825f67326ee3b26fdd10becb04514548755a0fc',
+    patterns: ['/LICENSE', '/src/addons/*/model/*.glb'],
+    root: 'src/addons',
+  },
+  {
+    name: 'PlayCanvas',
+    url: 'https://github.com/playcanvas/engine',
+    commit: '1af35200391ce85038aef6825b85ead06b0635a2',
+    // takes only the models that come with a license, and not the ones of the glTF samples
+    patterns: ['apartment', 'bench_wooden_01', 'carbon-sphere', 'cat', 'catapult', 'chess-board', 'dry-sand-terrain', 'fps-map', 'house', 'jet-fighter',
+      'laboratory', 'love', 'low-poly-tree', 'MosquitoInAmber', 'pbr-house', 'portal', 'robot-arm', 'stanford-dragon', 'terrain', 'tropical-island', 'vr-gallery']
+      .flatMap(name => ['glb', 'txt', 'credits.txt'].map(extension => `/examples/assets/models/${name}.${extension}`)),
+    root: 'examples/assets/models',
+  },
+  {
+    name: 'three.js',
+    url: 'https://github.com/mrdoob/three.js',
+    commit: '0fe7e6bb91025073059da5e532e569a2e0f377a0',
+    // takes only the models that tell their license, in the file or next to it
+    patterns: [...['LittlestTokyo', 'PrimaryIonDrive', 'bath_day', 'nemetona', 'space_ship_hallway', 'steampunk_camera', 'venice_mask'].map(name => `${name}.glb`),
+      'Flower/', 'Nefertiti/'].map(name => `/examples/models/gltf/${name}`),
+    root: 'examples/models/gltf',
+  },
+  {
+    name: 'WebXR controllers',
+    url: 'https://github.com/immersive-web/webxr-input-profiles',
+    commit: 'f4992299601614adbfefd398dc8e281556bb7444',
+    patterns: ['/packages/assets/LICENSE.md', '/packages/assets/profiles/**/*.glb'],
+    root: 'packages/assets/profiles',
+    copies: [['packages/assets/LICENSE.md', 'packages/assets/profiles/LICENSE.md']],
+  },
+  {
+    name: 'WebXR scenes',
+    url: 'https://github.com/immersive-web/webxr-samples',
+    commit: '6d548461574f733e2d0578deb32b6f0387735dab',
+    patterns: ['camp', 'cave', 'cube-room', 'garage', 'headset', 'home-theater', 'space', 'stereo', 'sunflower'].map(name => `/media/gltf/${name}/`).concat('!*.blend'),
+    root: 'media/gltf',
+  },
+  {
     name: 'Old formats',
     url: 'https://github.com/assimp/assimp',
     commit: 'b4af70c194cb7a8d35a3f32e8fe464c28e9a6809',
@@ -234,7 +351,10 @@ async function download(pack) {
     const { stdout } = await git('ls-files', '-t');
     // keeps the license next to the models
     for (const file of stdout.split('\n').filter(line => /^H (LICENSE|README)(\.\w+)?$/.test(line)).map(line => line.slice(2))) {
-      await cp(join(clone, file), join(content, file));
+      // is there already when the whole repository is the pack
+      if (content !== join(clone)) {
+        await cp(join(clone, file), join(content, file));
+      }
     }
 
     // comes before the renames, because it can take a file from outside of the models
@@ -244,6 +364,10 @@ async function download(pack) {
 
     for (const [from, to] of Object.entries(pack.renames ?? {})) {
       await rename(join(content, from), join(content, to));
+    }
+
+    if (content === join(clone)) {
+      await rm(join(clone, '.git'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
 
     await writeFile(join(content, '.version'), getVersion(pack));

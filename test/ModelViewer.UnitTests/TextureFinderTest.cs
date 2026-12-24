@@ -42,6 +42,7 @@ public sealed class TextureFinderTest : IDisposable
     [InlineData("textures/hero.tga")]
     [InlineData("textures/people/hero.tga")]
     [InlineData("models/textures/hero.tga")]
+    [InlineData("models/materials/textures/hero.tga")]
     public void Find_LooksInTheTexturesOfTheGame(string file)
     {
         var expected = Path.GetFullPath(_folder.Write(file));

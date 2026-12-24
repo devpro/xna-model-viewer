@@ -15,7 +15,7 @@ The [.NET 10 SDK](https://dotnet.microsoft.com/download) is the only requirement
 On Linux, it also needs glibc 2.43 or later, which Ubuntu has since 26.04.
 
 ```bash
-# downloads a library of about 1500 free models, once (1.5 GB, needs Node.js and git)
+# downloads a library of about 3100 free models, once (5 GB, needs Node.js and git)
 node scripts/download_library.mjs
 
 # opens the library
@@ -46,6 +46,17 @@ VRM avatars                          | VirtualCast and [pixiv](https://github.co
 0 A.D. animals                       | [Wildfire Games](https://play0ad.com)                                            | CC-BY-SA 3.0
 Xonotic                              | [Team Xonotic](https://xonotic.org)                                              | [GPL 3.0 or later](https://github.com/xonotic/xonotic/blob/master/COPYING)
 FlightGear                           | [FlightGear](https://www.flightgear.org)                                         | GPL 2.0
+Polygonal Mind                       | [Polygonal Mind](https://github.com/ToxSam/cc0-models-Polygonal-Mind)            | CC0
+NASA                                 | [NASA](https://github.com/nasa/NASA-3D-Resources)                                | Free and without copyright, see its `README.md`
+XNA games                            | [Microsoft and others](https://github.com/SimonDarksideJ/XNAGameStudio)          | Ms-PL (Spacewar), free to use and share (Racing Game)
+Gazebo                               | [Open Robotics](https://github.com/osrf/gazebo_models) and others                | CC-BY 3.0
+Godot shooter                        | [Juan Linietsky and Fernando Calabró](https://github.com/godotengine/tps-demo)   | CC-BY 3.0
+Godot demos                          | [Godot Engine](https://github.com/godotengine/godot-demo-projects)               | MIT
+GDQuest                              | [GDQuest](https://github.com/gdquest-demos/godot-4-3D-Characters)                | CC-BY-NC-SA 4.0, not for commercial use
+PlayCanvas                           | See the text next to each model                                                  | CC-BY 4.0, some not for commercial use
+three.js                             | See the file of each model, or its `README.md`                                   | CC0 or CC-BY 4.0, some not for commercial use
+WebXR controllers                    | [Amazon and others](https://github.com/immersive-web/webxr-input-profiles)       | MIT
+WebXR scenes                         | See the `ATTRIBUTION.md` of each model                                           | CC-BY 3.0
 Old formats                          | [Assimp](https://github.com/assimp/assimp/tree/master/test/models) test files    | See the notes next to the models
 
 Any other folder of models that is put in `library` becomes a pack too.
@@ -96,8 +107,10 @@ The two skeletons need the same names of bones, whatever the size of the charact
 
 [Assimp](https://github.com/assimp/assimp) reads the files: FBX, glTF, VRM, OBJ, Collada, 3DS, STL, PLY, DirectX `.x`, Quake and more.
 A Blender file is better exported to glTF first, because Assimp does not follow the recent versions of its format.
+A glTF file can be packed with Draco.
+Its surfaces are seen from one side or from both, as the file tells. The other formats always show both.
 Images are read in PNG, JPEG, TGA, BMP, PSD, GIF, DDS and WebP.
-They are found next to the model, or in the `textures` folder of a game, up to two folders above.
+They are found next to the model, or in the `textures` or `materials/textures` folder of a game, up to two folders above.
 A model that names no image takes the one with its own name.
 
 Metal and other shiny surfaces reflect the photo of a room, [Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall) by Sergej Majboroda (CC0).

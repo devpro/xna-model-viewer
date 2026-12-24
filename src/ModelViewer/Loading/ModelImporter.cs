@@ -54,6 +54,7 @@ public sealed class ModelImporter
     private readonly string _folder;
     private readonly string _fileName;
     private readonly bool _isGltf;
+    private readonly bool _isDirectX;
     private readonly double _defaultRate;
     private readonly Assimp.Scene _scene;
     private readonly List<ModelNode> _nodes = [];
@@ -69,8 +70,9 @@ public sealed class ModelImporter
         _path = path;
         _folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         _fileName = Path.GetFileName(path);
-        _isGltf = Path.GetExtension(path).ToLowerInvariant() is ".gltf" or ".glb" or ".vrm";
-        _defaultRate = Path.GetExtension(path).Equals(".x", StringComparison.OrdinalIgnoreCase) ? DirectXTicksPerSecond : DefaultTicksPerSecond;
+        _isGltf = IsGltf(path);
+        _isDirectX = Path.GetExtension(path).Equals(".x", StringComparison.OrdinalIgnoreCase);
+        _defaultRate = _isDirectX ? DirectXTicksPerSecond : DefaultTicksPerSecond;
     }
 
     public static ModelScene Load(string path)
@@ -84,16 +86,46 @@ public sealed class ModelImporter
         {
             using var context = new AssimpContext();
             context.SetConfig(new NormalSmoothingAngleConfig(SmoothingAngle));
-            var scene = context.ImportFile(path, Steps);
+            var unpacked = IsGltf(path) ? Unpack(path) : null;
+            var scene = Import(Steps);
             // reads the file again without joining the vertices, because Assimp then mixes the coordinates that follow an empty set
             if (scene.Meshes.Exists(mesh => !mesh.HasTextureCoords(0) && mesh.HasTextureCoords(1)))
             {
-                scene = context.ImportFile(path, Steps & ~PostProcessSteps.JoinIdenticalVertices);
+                scene = Import(Steps & ~PostProcessSteps.JoinIdenticalVertices);
             }
 
             return new ModelImporter(scene, path).Convert();
+
+            Assimp.Scene Import(PostProcessSteps steps)
+            {
+                if (unpacked is null)
+                {
+                    return context.ImportFile(path, steps);
+                }
+
+                using var stream = new MemoryStream(unpacked);
+                return context.ImportFileFromStream(stream, steps, "glb");
+            }
         }
         catch (AssimpException exception)
+        {
+            throw new ModelLoadException($"Cannot read {Path.GetFileName(path)}: {exception.Message}", exception);
+        }
+    }
+
+    private static bool IsGltf(string path)
+    {
+        return Path.GetExtension(path).ToLowerInvariant() is ".gltf" or ".glb" or ".vrm";
+    }
+
+    private static byte[]? Unpack(string path)
+    {
+        try
+        {
+            return GltfDraco.Unpack(path);
+        }
+        // stops the load only, because a damaged file can fail in many ways
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             throw new ModelLoadException($"Cannot read {Path.GetFileName(path)}: {exception.Message}", exception);
         }
@@ -111,7 +143,8 @@ public sealed class ModelImporter
         // leaves out a material that no part uses, because its missing images would give a warning for nothing
         var used = _scene.Meshes.Select(mesh => mesh.MaterialIndex).ToHashSet();
         var materials = _scene.Materials.Select((material, i) => used.Contains(i) ? ReadMaterial(material) : new ModelMaterial(material.Name)).ToList();
-        if (FindOwnImage(used) is { } image)
+        AddEffects(materials, used);
+        if (FindOwnImage(used) is { } image && !materials.Exists(material => material.BaseMap is not null))
         {
             // shows the image as it is, because the color of the material stands for the missing link
             var place = used.First();
@@ -153,6 +186,40 @@ public sealed class ModelImporter
         }
 
         return scene;
+    }
+
+    /// <summary>
+    /// Adds the images that the materials of a DirectX file give to their own shaders.
+    /// </summary>
+    private void AddEffects(List<ModelMaterial> materials, HashSet<int> used)
+    {
+        if (!_isDirectX)
+        {
+            return;
+        }
+
+        var effects = DirectXEffects.Read(_path);
+        foreach (var place in used)
+        {
+            var material = materials[place];
+            if (!effects.TryGetValue(material.Name, out var images))
+            {
+                continue;
+            }
+
+            var baseMap = material.BaseMap ?? (images.Color is { } color ? ReadImage(color, isColor: true) : null);
+            materials[place] = material with
+            {
+                BaseMap = baseMap,
+                // shows the image as it is when the color would turn it black
+                Color = baseMap is not null && material.Color == Vector3.Zero ? Vector3.One : material.Color,
+                NormalMap = material.NormalMap ?? (images.Normal is { } normal ? ReadImage(normal, isColor: false) : null)
+            };
+            if (images.HasReflections)
+            {
+                _warnings.Add($"The image of the reflections is not shown on {material.Name}");
+            }
+        }
     }
 
     /// <summary>
@@ -550,6 +617,7 @@ public sealed class ModelImporter
             Transmission = ReadTransmission(material),
             AlphaMode = ReadAlphaMode(material, baseMap, opacityMap),
             AlphaCutoff = ReadFloat(material, "$mat.gltf.alphaCutoff", 0.5f),
+            IsSingleSided = ReadIsSingleSided(material),
             Metallic = ReadFloat(material, "$mat.metallicFactor", metalMap is null ? 0 : 1),
             Roughness = ReadFloat(material, "$mat.roughnessFactor", roughMap is null ? ModelMaterial.DefaultRoughness : 1),
             Emissive = ToLinear(emissive) * ReadFloat(material, "$mat.emissiveIntensity", 1),
@@ -596,6 +664,13 @@ public sealed class ModelImporter
     private static float ReadFloat(Material material, string name, float fallback, TextureType type = TextureType.None, int slot = 0)
     {
         return material.GetProperty(Material.CreateFullyQualifiedName(name, type, slot)) is { } property ? property.GetFloatValue() : fallback;
+    }
+
+    private bool ReadIsSingleSided(Material material)
+    {
+        // reads glTF only, because the triangles of the older formats often turn the wrong way
+        // reads the byte itself, because the property of the library is false whatever the file tells
+        return _isGltf && material.GetProperty(Material.CreateFullyQualifiedName("$mat.twosided", TextureType.None, 0))?.RawData is [0, ..];
     }
 
     private Vector3 ReadSheen(Material material)

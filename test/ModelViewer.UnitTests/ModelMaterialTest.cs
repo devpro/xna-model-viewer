@@ -55,6 +55,22 @@ public sealed class ModelMaterialTest : IDisposable
         (material.AlphaMode, material.AlphaCutoff).Should().Be((mode, cutoff));
     }
 
+    [Theory]
+    [InlineData("\"name\": \"shell\"", true)]
+    [InlineData("\"doubleSided\": true", false)]
+    public void Load_ReadsTheSidesOfGltf(string json, bool isSingleSided)
+    {
+        LoadGltf(json).IsSingleSided.Should().Be(isSingleSided);
+    }
+
+    [Fact]
+    public void Load_ShowsBothSidesOfTheOtherFormats()
+    {
+        var path = _folder.Write("plain.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+
+        ModelImporter.Load(path).Parts[0].Material.IsSingleSided.Should().BeFalse();
+    }
+
     [Fact]
     public void Load_ReadsTheSecondSetOfCoordinates()
     {

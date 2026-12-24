@@ -7,8 +7,8 @@ public static class TextureFinder
 {
     private static readonly string[] s_readableExtensions = [".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".dds", ".webp"];
 
-    // is where a game keeps its images, next to the folder of its models
-    private const string GameFolder = "textures";
+    // are where a game, or a robot simulator such as Gazebo, keeps its images, next to the folder of its models
+    private static readonly string[] s_gameFolders = ["textures", Path.Combine("materials", "textures")];
 
     // goes up from a file such as models/player/hero.iqm to the folder of the game, and no further
     private const int GameLevels = 2;
@@ -56,10 +56,13 @@ public static class TextureFinder
         for (var level = 0; level < GameLevels && parent is not null; level++, parent = parent.Parent)
         {
             // reads this folder only, because the parents can hold anything, such as the pictures of the user
-            var textures = Path.Combine(parent.FullName, GameFolder);
-            if (Directory.Exists(textures) && FindIn(textures, fileName, stem) is { } file)
+            foreach (var folder in s_gameFolders)
             {
-                return file;
+                var textures = Path.Combine(parent.FullName, folder);
+                if (Directory.Exists(textures) && FindIn(textures, fileName, stem) is { } file)
+                {
+                    return file;
+                }
             }
         }
 

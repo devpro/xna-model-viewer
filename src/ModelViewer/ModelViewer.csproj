@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="AssimpNetter" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
+    <PackageReference Include="Openize.Drako" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="StbImageSharp" />
