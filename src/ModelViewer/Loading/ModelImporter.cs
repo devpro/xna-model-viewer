@@ -61,6 +61,7 @@ public sealed class ModelImporter
     private readonly Dictionary<string, int> _nodeIndices = [];
     private readonly List<(int Node, int Mesh)> _meshes = [];
     private readonly Dictionary<string, ModelImage?> _images = [];
+    private readonly Dictionary<(ModelImage Image, float Gloss), ModelImage> _glosses = [];
     private readonly List<string> _warnings = [];
     private GltfFile? _file;
 
@@ -383,7 +384,7 @@ public sealed class ModelImporter
                 var place = file.FindMaterial(index++);
                 if (place >= 0 && place < materials.Count && GltfFile.Find(source, "extensions") is { } extensions)
                 {
-                    materials[place] = AddLayers(file, materials[place], extensions);
+                    materials[place] = AddGloss(file, AddLayers(file, materials[place], extensions), extensions);
                     WarnAboutLayers(materials[place], extensions);
                 }
             }
@@ -461,6 +462,68 @@ public sealed class ModelImporter
             placements[map] = MapPlacement.Create(isSecond, move, angle, scale);
             return Share(file.ReadImage(texture, name => ReadImage(name, isColor: false)));
         }
+    }
+
+    /// <summary>
+    /// Brings an older kind of material to the one of the viewer: it has a color for its reflections and a gloss, and knows nothing about metal.
+    /// </summary>
+    private ModelMaterial AddGloss(GltfFile file, ModelMaterial material, System.Text.Json.JsonElement extensions)
+    {
+        if (GltfFile.Find(extensions, "KHR_materials_pbrSpecularGlossiness") is not { } source)
+        {
+            return material;
+        }
+
+        var color = GltfFile.Find(source, "diffuseFactor") is { } diffuse
+            ? new Vector4(diffuse[0].GetSingle(), diffuse[1].GetSingle(), diffuse[2].GetSingle(), diffuse[3].GetSingle())
+            : Vector4.One;
+        var reflection = GltfFile.Find(source, "specularFactor") is { } specular
+            ? new Vector3(specular[0].GetSingle(), specular[1].GetSingle(), specular[2].GetSingle())
+            : Vector3.One;
+        var gloss = GltfFile.Find(source, "glossinessFactor")?.GetSingle() ?? 1;
+        var baseMap = Share(file.ReadImage(GltfFile.Find(source, "diffuseTexture"), name => ReadImage(name, isColor: true)));
+        var texture = GltfFile.Find(source, "specularGlossinessTexture");
+        var reflectionMap = Share(file.ReadImage(texture, name => ReadImage(name, isColor: false)));
+        return material with
+        {
+            Color = new Vector3(color.X, color.Y, color.Z),
+            Opacity = color.W,
+            BaseMap = baseMap,
+            Metallic = 0,
+            MetalMap = null,
+            // reflects all the light without a color, so that the color alone tells how much is left
+            Ior = 0,
+            Specular = 1,
+            SpecularMap = null,
+            SpecularColor = reflection,
+            SpecularColorMap = reflectionMap,
+            Roughness = reflectionMap is null ? 1 - gloss : 1,
+            RoughMap = reflectionMap is null ? null : ReadGloss(reflectionMap, gloss),
+            Placements = new Dictionary<MaterialMap, MapPlacement>(material.Placements)
+            {
+                [MaterialMap.Base] = Place(GltfFile.Find(source, "diffuseTexture")),
+                [MaterialMap.SpecularColor] = Place(texture),
+                [MaterialMap.Rough] = Place(texture)
+            }
+        };
+
+        static MapPlacement Place(System.Text.Json.JsonElement? texture)
+        {
+            var (isSecond, move, angle, scale) = GltfFile.ReadPlacement(texture);
+            return MapPlacement.Create(isSecond, move, angle, scale);
+        }
+    }
+
+    private ModelImage ReadGloss(ModelImage image, float gloss)
+    {
+        // gives the same image to the materials that share it, so that the graphics card holds it once
+        if (!_glosses.TryGetValue((image, gloss), out var result))
+        {
+            result = image with { Gloss = gloss };
+            _glosses[(image, gloss)] = result;
+        }
+
+        return result;
     }
 
     private void AddNode(Node node, int parent)

@@ -118,6 +118,7 @@ A model that names no image takes the one with its own name.
 Metal and other shiny surfaces reflect the photo of a room, [Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall) by Sergej Majboroda (CC0).
 The materials follow the metal and roughness model of glTF, with normal, occlusion and emissive maps.
 Leaves, hair and fences are cut out, also in old formats, where the viewer guesses it from the image.
+Older glTF files with a color for the reflections and a gloss are shown too (`KHR_materials_pbrSpecularGlossiness`).
 The varnish of a car (clear coat) is a second shiny layer over the paint.
 Velvet and other fabrics shine on their edges (sheen).
 The colors of a soap bubble or a shell change with the side they are seen from (iridescence).

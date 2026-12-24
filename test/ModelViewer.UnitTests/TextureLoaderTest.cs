@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Xna.Framework;
 using ModelViewer.Drawing;
 using ModelViewer.Scene;
 using Xunit;
@@ -23,6 +24,17 @@ public class TextureLoaderTest
         TextureLoader.IsCutout(CreateAlpha(i => i < 93 ? 0 : 255)).Should().BeFalse("the paint of a car can be marked in the alpha");
         TextureLoader.IsCutout(CreateAlpha(i => i * 255 / 99)).Should().BeFalse("a gloss takes every value");
         TextureLoader.IsCutout([]).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Decode_TurnsAGlossIntoARoughness()
+    {
+        Color[] colors = [new(10, 20, 30, 255), new(10, 20, 30, 0), new(10, 20, 30, 100)];
+
+        var image = TextureLoader.Decode(new ModelImage("gloss", [], colors, 3, 1) { Gloss = 0.5f });
+
+        // is read from the green
+        new[] { 1, 5, 9 }.Select(place => image.Pixels[place]).Should().Equal(128, 255, 205);
     }
 
     [Fact]

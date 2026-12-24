@@ -25,6 +25,22 @@ public static class TextureLoader
     /// </summary>
     public static DecodedImage Decode(ModelImage image)
     {
+        var result = Read(image);
+        if (image.Gloss is { } gloss)
+        {
+            // puts the roughness in the green, where the shader looks for it
+            for (var i = 0; i < result.Pixels.Length; i += 4)
+            {
+                result.Pixels[i + 1] = (byte)Math.Clamp(MathF.Round(255 - (result.Pixels[i + 3] * gloss)), 0, 255);
+                result.Pixels[i + 3] = 255;
+            }
+        }
+
+        return result;
+    }
+
+    private static DecodedImage Read(ModelImage image)
+    {
         if (image.Pixels is { } colors)
         {
             var bytes = MemoryMarshal.AsBytes<Color>(colors).ToArray();

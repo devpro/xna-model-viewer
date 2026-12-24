@@ -266,6 +266,45 @@ public sealed class ModelMaterialTest : IDisposable
         new[] { material.SpecularMap, material.SpecularColorMap }.Select(image => Path.GetFileName(image!.Name)).Should().Equal("color.png", "surface.png");
     }
 
+    [Fact]
+    public void Load_ReadsAColorOfReflectionsWithAGloss()
+    {
+        _folder.Write("color.png");
+        _folder.Write("surface.png");
+
+        // has a plain version too, for the programs that do not know the other one
+        var material = LoadGltf("""
+            "pbrMetallicRoughness": { "baseColorFactor": [1, 0, 0, 1], "baseColorTexture": { "index": 2 } },
+            "extensions": { "KHR_materials_pbrSpecularGlossiness": {
+              "diffuseFactor": [0.5, 0.25, 1, 0.75], "diffuseTexture": { "index": 0 }, "specularFactor": [0.1, 0.2, 0.3], "glossinessFactor": 0.5,
+              "specularGlossinessTexture": { "index": 1, "extensions": { "KHR_texture_transform": { "offset": [0.25, 0] } } } } }
+            """);
+
+        (material.Color, material.Opacity, material.Metallic).Should().Be((new Vector3(0.5f, 0.25f, 1), 0.75f, 0));
+        // reflects the color as it is, because the bend of the light gives nothing more to it
+        MathF.Pow((material.Ior - 1) / (material.Ior + 1), 2).Should().Be(1);
+        (material.Specular, material.SpecularColor).Should().Be((1, new Vector3(0.1f, 0.2f, 0.3f)));
+        new[] { material.BaseMap, material.SpecularColorMap, material.RoughMap }.Select(image => Path.GetFileName(image!.Name))
+            .Should().Equal("color.png", "surface.png", "surface.png");
+        (material.MetalMap, material.Roughness, material.RoughMap!.Gloss).Should().Be((null, 1, 0.5f));
+        material.SpecularColorMap!.Gloss.Should().BeNull();
+        material.GetPlacement(MaterialMap.Rough).Move.Should().Be(new Vector2(0.25f, 0));
+        material.GetPlacement(MaterialMap.SpecularColor).Move.Should().Be(new Vector2(0.25f, 0));
+    }
+
+    [Theory]
+    [InlineData("", 1, 0)]
+    [InlineData("\"specularFactor\": [0, 0, 0], \"glossinessFactor\": 0.25", 0, 0.75f)]
+    public void Load_ReadsAGlossWithoutAnImage(string values, float specular, float roughness)
+    {
+        var material = LoadGltf($$"""
+            "extensions": { "KHR_materials_pbrSpecularGlossiness": { {{values}} } }
+            """);
+
+        (material.Color, material.SpecularColor, material.Metallic, material.Roughness).Should().Be((Vector3.One, new Vector3(specular), 0, roughness));
+        (material.RoughMap, material.SpecularColorMap).Should().Be((null, null));
+    }
+
     [Theory]
     [InlineData("\"KHR_materials_retroreflection\": { \"retroreflectionFactor\": 1 }", "*retroreflection*")]
     [InlineData("\"KHR_materials_transmission\": { \"transmissionFactor\": 1 }, \"KHR_materials_specular\": { \"specularTexture\": { \"index\": 0 } }", "*image of the reflections*")]
@@ -390,7 +429,8 @@ public sealed class ModelMaterialTest : IDisposable
             {
               "asset": { "version": "2.0" },
               "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_materials_volume", "KHR_materials_ior", "KHR_materials_dispersion",
-                "KHR_materials_anisotropy", "KHR_materials_diffuse_transmission", "KHR_materials_scatter", "KHR_materials_specular", "KHR_materials_retroreflection", "KHR_texture_transform"],
+                "KHR_materials_anisotropy", "KHR_materials_diffuse_transmission", "KHR_materials_scatter", "KHR_materials_specular", "KHR_materials_retroreflection", "KHR_texture_transform",
+                "KHR_materials_pbrSpecularGlossiness"],
               "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
               "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,{{positions}}" }],
