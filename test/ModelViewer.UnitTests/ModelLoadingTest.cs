@@ -42,6 +42,15 @@ public sealed class ModelLoadingTest : IDisposable
     }
 
     [Fact]
+    public async Task Images_Ends_WhenTheFileCannotBeRead()
+    {
+        using var loading = new ModelLoading("nowhere.fbx");
+
+        await FluentActions.Awaiting(() => loading.Images.Completion.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken))
+            .Should().NotThrowAsync("nothing more can come");
+    }
+
+    [Fact]
     public async Task Scene_ExplainsAMissingFile()
     {
         using var loading = new ModelLoading("nowhere.fbx");

@@ -96,8 +96,15 @@ public sealed class ModelLoading : IDisposable
         {
             scene = ModelImporter.Load(path);
         }
-        catch (Exception exception) when (exception is not ModelLoadException)
+        catch (Exception exception)
         {
+            // ends the images too, because whoever waits for them would wait forever
+            _images.Writer.Complete();
+            if (exception is ModelLoadException)
+            {
+                throw;
+            }
+
             // explains any failure on the screen, because a damaged file can fail in many ways and must not close the window
             throw new ModelLoadException($"Cannot read {Name}: {exception.Message}", exception);
         }

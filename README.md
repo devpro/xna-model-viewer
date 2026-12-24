@@ -10,6 +10,7 @@ It started in 2008 with the XNA Framework, and now runs on [MonoGame](https://mo
 ## Run
 
 The [.NET 10 SDK](https://dotnet.microsoft.com/download) is the only requirement to run the viewer.
+On Linux, it also needs glibc 2.43 or later, which Ubuntu has since 26.04.
 
 ```bash
 # downloads a library of about 1400 free models, once (1.2 GB, needs Node.js and git)
