@@ -1,0 +1,52 @@
+name: PKG
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# purpose: Continuous Delivery (aka Packaging & Shipping)
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  downloads:
+    name: Downloads
+    # builds for Windows on Linux too, because the action that publishes the release runs only there
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
+        with:
+          dotnet-version: "10.0"
+      - name: Make the download for Windows
+        run: |
+          dotnet publish src/ModelViewer --runtime win-x64 --self-contained \
+            "-p:Version=${GITHUB_REF_NAME#v}" "-p:ZipTo=$PWD/dist/xna-model-viewer-win-x64.zip"
+      - name: Make the download for Linux
+        # uses tar rather than zip, so that the viewer can be started as soon as it is unpacked
+        run: |
+          dotnet publish src/ModelViewer --runtime linux-x64 --self-contained \
+            "-p:Version=${GITHUB_REF_NAME#v}" --output dist/xna-model-viewer-linux-x64
+          tar -czf dist/xna-model-viewer-linux-x64.tar.gz -C dist xna-model-viewer-linux-x64
+      - name: Compute the checksums
+        working-directory: dist
+        run: sha256sum xna-model-viewer-win-x64.zip xna-model-viewer-linux-x64.tar.gz > checksums.txt
+      - name: Publish the release
+        uses: devpro/github-workflow-parts/actions/github-release/publish@cab5721c896a7929bb84381a391df161e70facc9
+        with:
+          tag: ${{ github.ref_name }}
+          files: |
+            dist/xna-model-viewer-win-x64.zip
+            dist/xna-model-viewer-linux-x64.tar.gz
+            dist/checksums.txt
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1

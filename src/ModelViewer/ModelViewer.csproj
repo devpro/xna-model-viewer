@@ -43,6 +43,8 @@
     <!-- goes through the libraries one by one, because a wildcard does not work on a list -->
     <ItemGroup>
       <_LicenseFile Include="%(_Library.Folder)/LICENSE*;%(_Library.Folder)/THIRD-PARTY-NOTICES*" LibraryName="%(_Library.Identity)" />
+      <!-- looks for the other spelling too, because the names are case-sensitive on Linux -->
+      <_LicenseFile Include="%(_Library.Folder)/License*" Exclude="@(_LicenseFile)" LibraryName="%(_Library.Identity)" />
       <_LicenseFile Update="@(_LicenseFile)" RelativePath="licenses/%(LibraryName)/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
       <ResolvedFileToPublish Include="@(_LicenseFile)" />
     </ItemGroup>

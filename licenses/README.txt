@@ -6,4 +6,4 @@ It uses the work of others, under their own licenses:
 - StbImageSharp: Roman Shapiro, public domain (Unlicense)
 - Photo Studio Loft Hall, the room in the reflections: Sergej Majboroda, Poly Haven, CC0
 
-The download for Windows has a folder here for each other library, with its license.
+A download of the viewer has a folder here for each other library, with its license.
