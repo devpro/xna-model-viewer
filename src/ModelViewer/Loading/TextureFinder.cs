@@ -5,7 +5,7 @@ namespace ModelViewer.Loading;
 /// </summary>
 public static class TextureFinder
 {
-    private static readonly string[] s_readableExtensions = [".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".dds", ".webp"];
+    private static readonly string[] s_readableExtensions = [".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".dds", ".webp", ".ktx2"];
 
     // are where a game, or a robot simulator such as Gazebo, keeps its images, next to the folder of its models
     private static readonly string[] s_gameFolders = ["textures", Path.Combine("materials", "textures")];

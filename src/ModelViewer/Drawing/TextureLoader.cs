@@ -37,6 +37,12 @@ public static class TextureLoader
             return new DecodedImage(pixels, width, height, IsCutout(pixels));
         }
 
+        if (Ktx2Reader.IsKtx2(image.Data))
+        {
+            var (pixels, width, height) = Ktx2Reader.Read(image.Data);
+            return new DecodedImage(pixels, width, height, IsCutout(pixels));
+        }
+
         if (IsWebp(image.Data))
         {
             return DecodeWebp(image.Data);

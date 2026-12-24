@@ -227,7 +227,7 @@ const packs = [
     url: 'https://github.com/KhronosGroup/glTF-Sample-Assets',
     commit: '6927e3f720516e33929f0361d564a2c075f4b3d2',
     // keeps the license of each model next to it, because they differ
-    patterns: ['/Models/*/glTF-Binary/', '/Models/*/LICENSE.md',
+    patterns: ['/Models/*/glTF-Binary/', '/Models/*/LICENSE.md', '/Models/MeshoptCubeTest/glTF-Meshopt/',
       // are not there as a single file
       ...['AnimatedCube', 'AnimatedTriangle', 'BoomBoxWithAxes', 'Box With Spaces', 'Cameras', 'Cube', 'EnvironmentTest', 'FlightHelmet',
         'IridescenceDielectricSpheres', 'IridescenceMetallicSpheres', 'MandarinOrange', 'MeshPrimitiveModes', 'MultipleScenes', 'PrimitiveModeNormalsTest',

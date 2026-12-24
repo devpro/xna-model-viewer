@@ -14,6 +14,7 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="StbImageSharp" />
+    <PackageReference Include="ZstdSharp.Port" />
   </ItemGroup>
   <!-- leaves out the debug symbols of SkiaSharp, which take 300 MB, and the processors that Assimp does not run on -->
   <Target Name="LeaveOutNativeSymbols" AfterTargets="ResolvePackageAssets">

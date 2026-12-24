@@ -122,7 +122,7 @@ public sealed class ModelImporter
     {
         try
         {
-            return GltfDraco.Unpack(path);
+            return GltfUnpacker.Unpack(path);
         }
         // stops the load only, because a damaged file can fail in many ways
         catch (Exception exception) when (exception is not OutOfMemoryException)
