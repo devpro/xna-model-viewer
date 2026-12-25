@@ -10,9 +10,11 @@
   <ItemGroup>
     <PackageReference Include="AssimpNetter" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
+    <PackageReference Include="Openize.Drako" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="StbImageSharp" />
+    <PackageReference Include="ZstdSharp.Port" />
   </ItemGroup>
   <!-- leaves out the debug symbols of SkiaSharp, which take 300 MB, and the processors that Assimp does not run on -->
   <Target Name="LeaveOutNativeSymbols" AfterTargets="ResolvePackageAssets">
@@ -28,5 +30,29 @@
     <EmbeddedResource Include="Drawing\Shaders\Material.mgfxo" LogicalName="Material.mgfxo" />
     <EmbeddedResource Include="Drawing\Reflections\photo_studio_loft_hall.hdr" LogicalName="Reflections.hdr" />
     <Content Include="Models\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\licenses\**" LinkBase="licenses" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\scripts\download_library.mjs" Link="scripts\download_library.mjs" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- adds the license of each library to what is published, because most of them ask for it -->
+  <Target Name="PublishLicenses" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_LibraryFile Include="@(RuntimeCopyLocalItems);@(NativeCopyLocalItems)" />
+      <_Library Include="%(_LibraryFile.NuGetPackageId)" Version="%(_LibraryFile.NuGetPackageVersion)" />
+      <_Library Update="@(_Library)" Folder="$(NuGetPackageRoot)$([System.String]::Copy('%(Identity)').ToLowerInvariant())/%(Version)" />
+      <_Library Include="dotnet" Folder="%(ResolvedRuntimePack.PackageDirectory)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <!-- goes through the libraries one by one, because a wildcard does not work on a list -->
+    <ItemGroup>
+      <_LicenseFile Include="%(_Library.Folder)/LICENSE*;%(_Library.Folder)/THIRD-PARTY-NOTICES*" LibraryName="%(_Library.Identity)" />
+      <!-- looks for the other spelling too, because the names are case-sensitive on Linux -->
+      <_LicenseFile Include="%(_Library.Folder)/License*" Exclude="@(_LicenseFile)" LibraryName="%(_Library.Identity)" />
+      <_LicenseFile Update="@(_LicenseFile)" RelativePath="licenses/%(LibraryName)/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="@(_LicenseFile)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="ZipPublished" AfterTargets="Publish" Condition="'$(ZipTo)' != ''">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$([System.IO.Path]::GetFullPath('$(ZipTo)'))'))" />
+    <ZipDirectory SourceDirectory="$(PublishDir)" DestinationFile="$(ZipTo)" Overwrite="true" />
+  </Target>
 </Project>

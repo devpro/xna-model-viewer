@@ -77,7 +77,13 @@ public sealed record MapPlacement(bool IsSecond, Vector4 Turn, Vector2 Move)
 /// <summary>
 /// An image, either as the bytes of a file or as raw pixels when it has a size.
 /// </summary>
-public sealed record ModelImage(string Name, byte[] Data, Color[]? Pixels = null, int Width = 0, int Height = 0);
+public sealed record ModelImage(string Name, byte[] Data, Color[]? Pixels = null, int Width = 0, int Height = 0)
+{
+    /// <summary>
+    /// Gets how much to count the gloss that the alpha holds, for an image that gives the roughness. Nothing means that the image is read as it is.
+    /// </summary>
+    public float? Gloss { get; init; }
+}
 
 /// <summary>
 /// How a surface looks, with the metal and roughness model of glTF. The colors are linear, ready to be lit.
@@ -94,6 +100,11 @@ public sealed record ModelMaterial(string Name)
     public AlphaMode AlphaMode { get; init; }
 
     public float AlphaCutoff { get; init; } = 0.5f;
+
+    /// <summary>
+    /// Gets if the surface is seen from its front only. A dark shell around a model uses it to draw an outline.
+    /// </summary>
+    public bool IsSingleSided { get; init; }
 
     public float Metallic { get; init; }
 

@@ -5,7 +5,13 @@ namespace ModelViewer.Loading;
 /// </summary>
 public static class TextureFinder
 {
-    private static readonly string[] s_readableExtensions = [".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".dds", ".webp"];
+    private static readonly string[] s_readableExtensions = [".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".dds", ".webp", ".ktx2"];
+
+    // are where a game, or a robot simulator such as Gazebo, keeps its images, next to the folder of its models
+    private static readonly string[] s_gameFolders = ["textures", Path.Combine("materials", "textures")];
+
+    // goes up from a file such as models/player/hero.iqm to the folder of the game, and no further
+    private const int GameLevels = 2;
 
     // goes down a few levels only, because a model may lie in a folder as large as the downloads
     private static readonly EnumerationOptions s_search = new()
@@ -41,7 +47,31 @@ public static class TextureFinder
             return null;
         }
 
-        var candidates = Directory.EnumerateFiles(modelFolder, "*", s_search)
+        return FindIn(modelFolder, fileName, stem) ?? FindInGame(modelFolder, fileName, stem);
+    }
+
+    private static string? FindInGame(string modelFolder, string fileName, string stem)
+    {
+        var parent = Directory.GetParent(Path.GetFullPath(modelFolder));
+        for (var level = 0; level < GameLevels && parent is not null; level++, parent = parent.Parent)
+        {
+            // reads this folder only, because the parents can hold anything, such as the pictures of the user
+            foreach (var folder in s_gameFolders)
+            {
+                var textures = Path.Combine(parent.FullName, folder);
+                if (Directory.Exists(textures) && FindIn(textures, fileName, stem) is { } file)
+                {
+                    return file;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FindIn(string folder, string fileName, string stem)
+    {
+        var candidates = Directory.EnumerateFiles(folder, "*", s_search)
             .Where(file => IsReadable(file) && string.Equals(Path.GetFileNameWithoutExtension(file), stem, StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();

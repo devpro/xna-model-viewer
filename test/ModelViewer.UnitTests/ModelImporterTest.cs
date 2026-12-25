@@ -131,12 +131,115 @@ public sealed class ModelImporterTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReadsTheImagesOfADirectXEffect()
+    {
+        _folder.Write("textures/paint.png");
+        _folder.Write("textures/relief.png");
+        var path = _folder.Write("models/car.x", """
+            xof 0303txt 0032
+            Material Paint {
+              1.0;1.0;1.0;1.0;; 8.0; 0.0;0.0;0.0;; 0.0;0.0;0.0;;
+              EffectInstance {
+                "..\\shaders\\Paint.fx";
+                EffectParamString { "diffuseTexture"; "..\\textures\\paint.tga"; }
+                EffectParamString { "normalTexture"; "..\\textures\\relief.tga"; }
+                EffectParamString { "reflectionCubeTexture"; "..\\textures\\sky.dds"; }
+              }
+            }
+            Mesh { 3; 0.0;0.0;0.0;, 1.0;0.0;0.0;, 0.0;1.0;0.0;; 1; 3;0,1,2;;
+              MeshTextureCoords { 3; 0.0;0.0;, 1.0;0.0;, 0.0;1.0;; }
+              MeshMaterialList { 1; 1; 0;; { Paint } }
+            }
+            """);
+
+        var scene = ModelImporter.Load(path);
+
+        scene.Parts[0].Material.BaseMap!.Name.Should().EndWith("paint.png");
+        scene.Parts[0].Material.NormalMap!.Name.Should().EndWith("relief.png");
+        scene.Parts[0].Material.AlphaMode.Should().Be(AlphaMode.Unknown, "the image has to be looked at");
+        scene.Warnings.Should().Equal("The image of the reflections is not shown on Paint");
+    }
+
+    [Fact]
+    public void Load_GivesOneWarningForTheReflectionsOfADirectXModel()
+    {
+        const string Material = """
+            Material NAME {
+              1.0;1.0;1.0;1.0;; 8.0; 0.0;0.0;0.0;; 0.0;0.0;0.0;;
+              EffectInstance { "car.fx"; EffectParamString { "reflectionCubeTexture"; "sky.dds"; } }
+            }
+
+            """;
+        var path = _folder.Write("car.x", "xof 0303txt 0032\n" + Material.Replace("NAME", "Paint") + Material.Replace("NAME", "Glass") + """
+            Mesh { 4; 0.0;0.0;0.0;, 1.0;0.0;0.0;, 0.0;1.0;0.0;, 1.0;1.0;0.0;; 2; 3;0,1,2;, 3;1,3,2;;
+              MeshMaterialList { 2; 2; 0, 1;; { Paint } { Glass } }
+            }
+            """);
+
+        ModelImporter.Load(path).Warnings.Should().ContainSingle().Which.Should().Match("*reflections*2 materials*");
+    }
+
+    [Fact]
     public void Load_IgnoresAMaterialThatNoPartUses()
     {
         _folder.Write("two.mtl", "newmtl used\nKd 1 0 0\nnewmtl spare\nmap_Kd missing.png\n");
         var path = _folder.Write("two.obj", "mtllib two.mtl\nusemtl used\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
 
         ModelImporter.Load(path).Warnings.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("usemtl red\n", true)]
+    [InlineData("usemtl red\nf 1/1 2/2 3/3\nusemtl blue\n", false)]
+    public void Load_TakesTheImageNamedAfterTheModel_WhenItIsTheOnlyMaterialAndNamesNone(string materials, bool isTaken)
+    {
+        using var folder = new TemporaryFolder();
+        folder.Write("lion.png");
+        folder.Write("lion.mtl", "newmtl red\nKd 1 0 0\nnewmtl blue\nKd 0 0 1\n");
+        var path = folder.Write("lion.obj", $"mtllib lion.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\n{materials}f 1/1 2/2 3/3\n");
+
+        var model = ModelImporter.Load(path);
+
+        model.Parts.Should().OnlyContain(part => part.Material.BaseMap != null == isTaken);
+        model.Warnings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Load_ReadsTheSecondCoordinates_WhenTheFirstAreMissing()
+    {
+        _folder.Write("lion.png");
+        var path = _folder.Write("lion.dae", """
+            <?xml version="1.0"?>
+            <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+              <asset><up_axis>Y_UP</up_axis></asset>
+              <library_geometries><geometry id="g"><mesh>
+                <source id="p"><float_array id="pa" count="12">0 0 0 1 0 0 0 1 0 1 1 0</float_array>
+                  <technique_common><accessor source="#pa" count="4" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+                <source id="t"><float_array id="ta" count="8">0 0 1 0 0 1 1 1</float_array>
+                  <technique_common><accessor source="#ta" count="4" stride="2"><param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common></source>
+                <vertices id="v"><input semantic="POSITION" source="#p"/></vertices>
+                <triangles count="3"><input semantic="VERTEX" source="#v" offset="0"/><input semantic="TEXCOORD" source="#t" offset="1" set="1"/><p>0 0 1 1 2 2 0 0 1 1 3 3 1 1 3 3 2 2</p></triangles>
+              </mesh></geometry></library_geometries>
+              <library_visual_scenes><visual_scene id="s"><node id="n"><instance_geometry url="#g"/></node></visual_scene></library_visual_scenes>
+              <scene><instance_visual_scene url="#s"/></scene>
+            </COLLADA>
+            """);
+
+        var part = ModelImporter.Load(path).Parts.Should().ContainSingle().Subject;
+
+        part.Material.BaseMap!.Name.Should().EndWith("lion.png");
+        part.Vertices.Should().OnlyContain(vertex => vertex.TextureCoordinate == new Vector2(vertex.Position.X, 1 - vertex.Position.Y));
+    }
+
+    [Fact]
+    public void Load_LeavesTheImageNamedAfterTheModel_WhenThePartHasNoPlaceForIt()
+    {
+        using var folder = new TemporaryFolder();
+        folder.Write("lion.png");
+        var path = folder.Write("lion.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+
+        ModelImporter.Load(path).Parts.Should().OnlyContain(part => part.Material.BaseMap == null);
     }
 
     [Fact]

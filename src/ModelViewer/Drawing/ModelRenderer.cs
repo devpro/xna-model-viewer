@@ -57,6 +57,8 @@ public sealed class ModelRenderer : IDisposable
     private readonly List<string> _warnings = [];
     private IReadOnlyDictionary<ModelMaterial, ModelMaterial> _changes = new Dictionary<ModelMaterial, ModelMaterial>();
     private readonly RasterizerState _solid = new() { CullMode = CullMode.None };
+    private readonly RasterizerState _front = new() { CullMode = CullMode.CullClockwiseFace };
+    private readonly RasterizerState _mirroredFront = new() { CullMode = CullMode.CullCounterClockwiseFace };
     private readonly RasterizerState _wireframe = new() { CullMode = CullMode.None, FillMode = FillMode.WireFrame };
 
     public ModelRenderer(GraphicsDevice device, ModelScene scene, ReflectionMap reflections)
@@ -165,7 +167,9 @@ public sealed class ModelRenderer : IDisposable
             // lets the light through clear glass
             if (!IsBlended(part) && (!IsGlass(part) || GetMaterial(part).IsScattering))
             {
-                _effect.Parameters["WorldViewProjection"].SetValue(GetWorld(part.Part, nodes, world) * shadowMatrix);
+                var partWorld = GetWorld(part.Part, nodes, world);
+                _effect.Parameters["WorldViewProjection"].SetValue(partWorld * shadowMatrix);
+                SetSides(GetMaterial(part), partWorld);
                 SetMaterial(GetMaterial(part), hasTextures: true);
                 DrawTriangles(part);
             }
@@ -288,6 +292,8 @@ public sealed class ModelRenderer : IDisposable
         _along.Dispose();
         _picture?.Dispose();
         _solid.Dispose();
+        _front.Dispose();
+        _mirroredFront.Dispose();
         _wireframe.Dispose();
         foreach (var texture in _textures.Values)
         {
@@ -405,7 +411,18 @@ public sealed class ModelRenderer : IDisposable
         SetMaterial(material, options.HasTextures);
         // follows the size of the part, because the file gives the thickness before the part is placed
         _effect.Parameters["Thickness"].SetValue(material.Thickness * MathF.Cbrt(MathF.Abs(partWorld.Determinant())));
+        if (!options.IsWireframe)
+        {
+            SetSides(material, partWorld);
+        }
+
         DrawTriangles(buffers);
+    }
+
+    private void SetSides(ModelMaterial material, Matrix partWorld)
+    {
+        // turns the test around for a mirrored part, because its triangles turn the other way on the screen
+        _device.RasterizerState = !material.IsSingleSided ? _solid : partWorld.Determinant() < 0 ? _mirroredFront : _front;
     }
 
     private void SetMaterial(ModelMaterial material, bool hasTextures)

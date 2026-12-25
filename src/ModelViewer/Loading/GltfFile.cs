@@ -12,6 +12,8 @@ public sealed class GltfFile
 {
     public const string TransformExtension = "KHR_texture_transform";
 
+    public static readonly string[] MeshoptExtensions = ["KHR_meshopt_compression", "EXT_meshopt_compression"];
+
     private const uint GlbMark = 0x46546C67;
     private const uint JsonChunk = 0x4E4F534A;
     private const uint BinaryChunk = 0x004E4942;
@@ -19,6 +21,7 @@ public sealed class GltfFile
     private readonly string _folder;
     private readonly byte[] _binary;
     private readonly Dictionary<int, byte[]> _buffers = [];
+    private readonly Dictionary<int, byte[]> _unpacked = [];
     private readonly Dictionary<int, ModelImage> _images = [];
     private readonly Lazy<(List<int> Materials, List<JsonElement> Primitives)> _used;
     private readonly Dictionary<int, int> _addedMaterials = [];
@@ -123,7 +126,7 @@ public sealed class GltfFile
         }
 
         var source = Root.GetProperty("textures")[info.GetProperty("index").GetInt32()];
-        if ((Find(source, "source") ?? Find(source, "extensions/EXT_texture_webp/source")) is not { } number)
+        if ((Find(source, "source") ?? Find(source, "extensions/EXT_texture_webp/source") ?? Find(source, "extensions/KHR_texture_basisu/source")) is not { } number)
         {
             return null;
         }
@@ -179,10 +182,12 @@ public sealed class GltfFile
             "VEC4" => 4,
             var other => throw new NotSupportedException($"the values have the type {other}")
         };
-        var view = Root.GetProperty("bufferViews")[accessor.GetProperty("bufferView").GetInt32()];
-        var start = (Find(view, "byteOffset")?.GetInt32() ?? 0) + (Find(accessor, "byteOffset")?.GetInt32() ?? 0);
+        var number = accessor.GetProperty("bufferView").GetInt32();
+        var view = Root.GetProperty("bufferViews")[number];
+        var unpacked = Unpack(number);
+        var start = (unpacked is null ? Find(view, "byteOffset")?.GetInt32() ?? 0 : 0) + (Find(accessor, "byteOffset")?.GetInt32() ?? 0);
         var stride = Find(view, "byteStride")?.GetInt32() ?? size * width;
-        var data = ReadBuffer(view.GetProperty("buffer").GetInt32());
+        var data = unpacked ?? ReadBuffer(view.GetProperty("buffer").GetInt32());
         // is checked before the list is made, because a false count would fill the memory
         if (count < 0 || start < 0 || stride < size * width || start + ((long)stride * Math.Max(0, count - 1)) + (size * width) > data.Length)
         {
@@ -196,7 +201,7 @@ public sealed class GltfFile
             numbers.Clear();
             for (var c = 0; c < width; c++)
             {
-                numbers[c] = ReadNumber(data.AsSpan(start + (i * stride) + (c * size)), type);
+                numbers[c] = ReadNumber(data.AsSpan(start + (i * stride) + (c * size)), type, isPart: true);
             }
 
             values.Add(new Vector4(numbers[0], numbers[1], numbers[2], numbers[3]));
@@ -205,15 +210,25 @@ public sealed class GltfFile
         return values;
     }
 
-    private static float ReadNumber(ReadOnlySpan<byte> data, int type)
+    /// <summary>
+    /// Reads one number of the type that the file gives.
+    /// </summary>
+    /// <param name="data">The bytes that start with the number.</param>
+    /// <param name="type">The type of the number in glTF.</param>
+    /// <param name="isPart">Brings a whole number to the range from 0 to 1, or from -1 to 1.</param>
+    public static float ReadNumber(ReadOnlySpan<byte> data, int type, bool isPart)
     {
-        // brings a whole number to the range from 0 to 1, or from -1 to 1
-        return type switch
+        return (type, isPart) switch
         {
-            5120 => Math.Max((sbyte)data[0] / 127f, -1),
-            5121 => data[0] / 255f,
-            5122 => Math.Max(BinaryPrimitives.ReadInt16LittleEndian(data) / 32767f, -1),
-            5123 => BinaryPrimitives.ReadUInt16LittleEndian(data) / 65535f,
+            (5120, false) => (sbyte)data[0],
+            (5121, false) => data[0],
+            (5122, false) => BinaryPrimitives.ReadInt16LittleEndian(data),
+            (5123, false) => BinaryPrimitives.ReadUInt16LittleEndian(data),
+            (5125, _) => BinaryPrimitives.ReadUInt32LittleEndian(data),
+            (5120, true) => Math.Max((sbyte)data[0] / 127f, -1),
+            (5121, true) => data[0] / 255f,
+            (5122, true) => Math.Max(BinaryPrimitives.ReadInt16LittleEndian(data) / 32767f, -1),
+            (5123, true) => BinaryPrimitives.ReadUInt16LittleEndian(data) / 65535f,
             _ => BinaryPrimitives.ReadSingleLittleEndian(data)
         };
     }
@@ -299,14 +314,53 @@ public sealed class GltfFile
         }
     }
 
-    private byte[] ReadView(int index)
+    /// <summary>
+    /// Reads a range of bytes by its number in the file.
+    /// </summary>
+    public byte[] ReadView(int index)
     {
+        if (Unpack(index) is { } unpacked)
+        {
+            return unpacked;
+        }
+
         var view = Root.GetProperty("bufferViews")[index];
         return ReadBuffer(view.GetProperty("buffer").GetInt32())
             .AsSpan(Find(view, "byteOffset")?.GetInt32() ?? 0, view.GetProperty("byteLength").GetInt32()).ToArray();
     }
 
-    private byte[] ReadBuffer(int index)
+    /// <summary>
+    /// Gives the data of a view that meshoptimizer made smaller, or nothing when the view is plain.
+    /// </summary>
+    public byte[]? Unpack(int index)
+    {
+        if (_unpacked.TryGetValue(index, out var result))
+        {
+            return result;
+        }
+
+        var view = Root.GetProperty("bufferViews")[index];
+        foreach (var name in MeshoptExtensions)
+        {
+            if (Find(view, $"extensions/{name}") is { } packed)
+            {
+                var source = ReadBuffer(packed.GetProperty("buffer").GetInt32())
+                    .AsSpan(Find(packed, "byteOffset")?.GetInt32() ?? 0, packed.GetProperty("byteLength").GetInt32());
+                result = Meshopt.Decode(
+                    source, packed.GetProperty("count").GetInt32(), packed.GetProperty("byteStride").GetInt32(),
+                    packed.GetProperty("mode").GetString()!, Find(packed, "filter")?.GetString() ?? "NONE");
+                _unpacked[index] = result;
+                return result;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads a whole block of data, from the file or from the one beside it.
+    /// </summary>
+    public byte[] ReadBuffer(int index)
     {
         if (!_buffers.TryGetValue(index, out var data))
         {

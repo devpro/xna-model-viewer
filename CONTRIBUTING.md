@@ -40,6 +40,16 @@ dotnet build
 dotnet test
 ```
 
+## Download for Windows
+
+This command makes a zip that runs without .NET, with the license of each library:
+
+```bash
+dotnet publish src/ModelViewer --runtime win-x64 --self-contained -p:ZipTo=$PWD/dist/xna-model-viewer-win-x64.zip
+```
+
+When a version tag such as `v1.0.0` is pushed, the pipeline makes this zip and the same for Linux, and publishes them as a GitHub release.
+
 ## Options of the viewer
 
 These options come after `--`, with the path of a model.
