@@ -40,6 +40,24 @@ dotnet build
 dotnet test
 ```
 
+## Run
+
+The [.NET 10 SDK](https://dotnet.microsoft.com/download) is the only requirement to run the viewer.
+On Linux, it also needs glibc 2.43 or later, which Ubuntu has since 26.04.
+
+```bash
+# downloads a library of about 5200 free models, once (5 GB, needs Node.js and git)
+node scripts/download_library.mjs
+
+# opens the library
+dotnet run --project src/ModelViewer
+
+# opens a file, or a folder
+dotnet run --project src/ModelViewer -- <path>
+```
+
+The script puts the models in `library`, which git ignores.
+
 ## Download for Windows
 
 This command makes a zip that runs without .NET, with the license of each library:
@@ -48,7 +66,20 @@ This command makes a zip that runs without .NET, with the license of each librar
 dotnet publish src/ModelViewer --runtime win-x64 --self-contained -p:ZipTo=$PWD/dist/xna-model-viewer-win-x64.zip
 ```
 
-When a version tag such as `v1.0.0` is pushed, the pipeline makes this zip and the same for Linux, and publishes them as a GitHub release.
+## Publish a version
+
+A version tag, such as `v1.0.0`, starts the [PKG workflow](.github/workflows/pkg.yaml).
+It makes the downloads for Windows and Linux, and publishes them with their checksums as a GitHub release.
+
+```bash
+git switch main
+git pull --ff-only
+git tag -a v1.0.0 -m "v1.0.0"
+git push origin v1.0.0
+```
+
+The number of the tag, without the `v`, becomes the version of the viewer.
+A tag that already has a release is not published again: a fix gets a new version.
 
 ## Options of the viewer
 
@@ -73,10 +104,6 @@ After a change, this command compiles it again, on Windows:
 dotnet tool restore
 dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing/Shaders/Material.mgfxo /Profile:OpenGL
 ```
-
-## Roadmap
-
-1. Draw the other extra layers of glTF, such as the light that a road sign sends back to where it comes from (retroreflection).
 
 ## Inspirations
 

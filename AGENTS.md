@@ -14,20 +14,11 @@ Path                            | Role
 
 ## Working rules
 
-- **Every command runs in the foreground, and the agent waits for it.**
-  No background command, no subagent, no fork, no parallel task, even for a long command, research or a read-only investigation.
-- **The machine is left as it was found, apart from the intended changes.**
-  What a check creates, a container, a process, a worktree, a scratch file, is removed whether it passes or fails.
-- Linters are never run by an agent, and never imitated by hand: no `markdownlint`, no `yamllint`, no rewrapping a paragraph so a tool is quieter.
-  The pipeline runs them, and the owner decides about every finding.
-  Test commands are not linters.
 - `neatmd` is a formatter, not a linter.
   If installed, as the npm package or in `~/repos/neatmd` (`node ~/repos/neatmd/bin/cli.js`),
   it runs with `--check` on every changed Markdown file,
   and each change it proposes is read: a right one is kept, a wrong one is reported as a neatmd issue instead of applied.
 - Preserve existing comments and formatting when editing a file.
-- If installed, the IstarCI daemon runs the pipeline on every commit by itself, so an agent never starts a run.
-  `istarci wait` waits for the run of `HEAD` and prints the log of each job that failed, and the `pre-push` hook gates a push on it.
 - Test before code when applicable: a regression test is seen failing for the stated reason before the fix.
 - Commit only when asked, and **never push**.
   A commit goes on the current branch, and a feature branch is created only when a commit is asked for and the checkout is on `main`.
@@ -39,10 +30,6 @@ Path                            | Role
 
 ## Hard rules
 
-- **A third-party container image is never run on this workstation.**
-  No `docker run` and no `docker pull` of an image not published by Docker or by GitHub, scanners, linters and helper images included.
-  A tool is installed as a local binary, and a tool with no local install path is left unwired and reported, never run from an image as a workaround.
-  The images the repository already names, in `.istarci.yml`, a compose file or a task, were chosen by the owner and are the only exception.
 - **Only GitHub Actions published by `github` or `docker` are used in workflows.**
   The reusable workflows and actions of `devpro/github-workflow-parts` are also allowed.
 - **A tool is downloaded from its official release, and its SHA256 checksum is verified.**
