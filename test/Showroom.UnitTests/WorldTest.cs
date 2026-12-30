@@ -143,7 +143,7 @@ public class WorldTest
     [Fact]
     public void Halls_say_who_made_them_and_what_they_could_become()
     {
-        HallList.All.Should().HaveCount(18);
+        HallList.All.Should().HaveCount(19);
         HallList.All.Should().OnlyContain(hall => hall.Credits.Length > 0 && hall.Licence.Length > 0 && hall.Idea.Length > 0 && hall.Shots.Count > 0);
         // refuses the end that Windows cuts from the name of a folder
         HallList.All.Should().OnlyContain(hall => !hall.Pack.EndsWith('.') && !hall.Pack.EndsWith(' '));

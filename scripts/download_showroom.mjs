@@ -275,6 +275,11 @@ const zeroDayHash = 'a9d040fe9720ee88937778659205fd76bad4499431a37156aaeeba382f0
 // leaves out the seventh measure with white lights only, because the one with colors holds the same machines
 const collectZeroDay = folder => downloadZip('https://developer.nvidia.com/downloads/beeple', zeroDayHash, folder, name => name !== 'MEASURE_SEVEN/MEASURE_SEVEN.fbx');
 
+const templeHash = '672b2ee05f5c7f3b51b56602d7ffe1cb2ce17a7df4038109dda942872aec16ac';
+
+// leaves out the images of the sky, because the showroom draws its own
+const collectTemple = folder => downloadZip('https://developer.nvidia.com/downloads/sun-temple', templeHash, folder, name => !name.endsWith('.hdr'));
+
 const packs = [
   { name: 'SuperTuxKart', commit: kartRevision, patterns: [...kartTracks, ...karts, ...kartMusic, ...kartSounds], collect: collectKarts },
   {
@@ -371,6 +376,7 @@ const packs = [
   },
   { name: 'Intel Sponza', patterns: Object.entries(palaceParts).flat(), collect: collectPalace },
   { name: 'Zero-Day', patterns: [zeroDayHash], collect: collectZeroDay },
+  { name: 'Sun Temple', patterns: [templeHash], collect: collectTemple },
 ];
 
 // gets one pack when its name is given, to try a change without the others

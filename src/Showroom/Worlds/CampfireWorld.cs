@@ -9,6 +9,11 @@ namespace Showroom.Worlds;
 /// </summary>
 public static class CampfireWorld
 {
+    /// <summary>
+    /// Is the image of the fire, in the folder of the packs.
+    /// </summary>
+    public static readonly string FireFile = Path.Combine("AMD Cauldron", "FlipBookAnimationTextures", "cf_loop_comp_v1_mosaic.png");
+
     // is the number of pictures of the fire on each side of its image
     private const int FirePictures = 12;
 
@@ -20,7 +25,7 @@ public static class CampfireWorld
         var materials = new SharedMaterials(world);
         var model = ModelImporter.Load(Path.Combine(root, "Campfire", "Campfire_scene_groundscaled.gltf"));
         world.Props.Add(new Prop(Shapes.Dress(model, part => Tune(part.Material, materials)), Matrix.Identity));
-        AddFire(world, Path.Combine(root, "FlipBookAnimationTextures", "cf_loop_comp_v1_mosaic.png"));
+        AddFires(world, Path.Combine(root, "..", FireFile), [s_fire], 0.75f);
         world.GetLamps = time => [new Lamp(s_fire + new Vector3(0, 0.75f, 0), new Vector3(1, 0.42f, 0.13f) * 2.6f * Flicker(time), 26) { Halo = 0.7f }];
         world.Lamps.AddRange(world.GetLamps(0));
         world.WalkSpeed = 4;
@@ -50,19 +55,23 @@ public static class CampfireWorld
         return 1 + (0.07f * MathF.Sin(time * 9.1f)) + (0.05f * MathF.Sin(time * 15.7f)) + (0.04f * MathF.Sin(time * 23.3f));
     }
 
-    // crosses three pictures of the fire, so that it has the same body from every side
-    private static void AddFire(World world, string file)
+    /// <summary>
+    /// Puts a fire at each place. It crosses three pictures, so that it has the same body from every side.
+    /// </summary>
+    public static void AddFires(World world, string file, IEnumerable<Vector3> places, float size)
     {
         var material = new ModelMaterial("fire") { Color = Vector3.Zero, IsUnlit = true, Emissive = new Vector3(1.1f), EmissiveMap = new ModelImage(file, File.ReadAllBytes(file)), AlphaMode = AlphaMode.Blend };
         world.Looks[material] = new Look { IsAdditive = true, HasShadow = false, Pictures = FirePictures, PictureRate = 30 };
-        const float size = 0.75f;
+        // stays away from the border, where the small sizes of the image mix each picture with its neighbors
+        const float near = 0.04f;
+        const float far = 1 - near;
         ModelVertex[] vertices =
         [
-            new(new Vector3(-size, 0, 0), Vector3.Up, Color.White, new Vector2(0, 1)), new(new Vector3(size, 0, 0), Vector3.Up, Color.White, new Vector2(1, 1)),
-            new(new Vector3(size, size * 2, 0), Vector3.Up, Color.White, new Vector2(1, 0)), new(new Vector3(-size, size * 2, 0), Vector3.Up, Color.White, new Vector2(0, 0))
+            new(new Vector3(-size, 0, 0), Vector3.Up, Color.White, new Vector2(near, far)), new(new Vector3(size, 0, 0), Vector3.Up, Color.White, new Vector2(far, far)),
+            new(new Vector3(size, size * 2, 0), Vector3.Up, Color.White, new Vector2(far, near)), new(new Vector3(-size, size * 2, 0), Vector3.Up, Color.White, new Vector2(near, near))
         ];
         var flame = Shapes.Single("fire", vertices, [0, 1, 2, 0, 2, 3], material);
-        world.Props.AddRange(Enumerable.Range(0, 3).Select(i => new Prop(flame, Matrix.CreateRotationY(MathHelper.Pi * i / 3) * Matrix.CreateTranslation(s_fire))));
+        world.Props.AddRange(places.SelectMany(place => Enumerable.Range(0, 3).Select(i => new Prop(flame, Matrix.CreateRotationY(MathHelper.Pi * i / 3) * Matrix.CreateTranslation(place)))));
     }
 
     private static ModelMaterial Tune(ModelMaterial material, SharedMaterials materials)

@@ -89,6 +89,6 @@ public static class Shapes
     /// </summary>
     public static ModelScene Dress(ModelScene model, Func<ModelPart, ModelMaterial> getMaterial)
     {
-        return new ModelScene(model.Name, model.Nodes, [.. model.Parts.Select(part => part with { Material = getMaterial(part) })], model.Clips, model.Warnings);
+        return new ModelScene(model.Name, model.Nodes, [.. model.Parts.Select(part => part with { Material = getMaterial(part) })], model.Clips, model.Warnings) { Lamps = model.Lamps };
     }
 }

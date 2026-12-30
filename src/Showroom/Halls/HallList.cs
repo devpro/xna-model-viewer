@@ -189,6 +189,16 @@ public static class HallList
             [new(new Vector3(1, 1.8f, -3), new Vector3(9, 1.6f, -3), new Vector3(1, 0.1f, 0.3f)),
              new(new Vector3(7, 2, -1), new Vector3(9, 2.2f, -5), new Vector3(0.6f, 0.1f, 0.2f)),
              new(new Vector3(2, 1.7f, 1), new Vector3(10, 2, -3), new Vector3(0.8f, 0.2f, -0.5f)),
-             new(new Vector3(0.6f, 2, -5), new Vector3(8, 1.7f, 2), new Vector3(0.6f, 0, 0.8f))])
+             new(new Vector3(0.6f, 2, -5), new Vector3(8, 1.7f, 2), new Vector3(0.6f, 0, 0.8f))]),
+        new Hall("The Sun Temple", "Unreal Engine sample", "Sun Temple",
+            "A temple on a mountain, with fires in its dark halls and a round court open to the sky. Epic Games made it to show what a phone can draw.",
+            "The Last Ember", "Carry one flame from the gate to the court, light every fire on the way, and wake the statues.",
+            "Epic Games, from the open content of NVIDIA", "CC-BY-NC-SA 4.0, for non-commercial use",
+            [],
+            "SunTemple_v4", TempleWorld.Load,
+            [new(new Vector3(-24, 8, -16), new Vector3(0, 8, 2), new Vector3(3, 0.5f, -2)),
+             new(new Vector3(-7, 5, 4), new Vector3(3, 5.5f, -4), new Vector3(0.8f, 0.3f, 0.8f)),
+             new(new Vector3(0.6f, 3, 55), new Vector3(-1.5f, 2, 43), new Vector3(-0.4f, 0.2f, -2)),
+             new(new Vector3(24, 14, -36), new Vector3(0, 6, 0), new Vector3(-6, 1, -2))])
     ];
 }

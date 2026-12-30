@@ -52,6 +52,7 @@ AMD Cauldron              | [Advanced Micro Devices](https://github.com/GPUOpen-
 Abandoned Warehouse       | [denis_cliofas](https://skfb.ly/6ZXHP), tank by [TooManyDemons](https://skfb.ly/69ryU), glTF by AMD                                                     | CC-BY 4.0
 Bistro interior           | Amazon Lumberyard, glTF by AMD                                                                                                                          | CC-BY 4.0
 Zero-Day                  | [Mike Winkelmann (Beeple)](https://developer.nvidia.com/orca/beeple-zero-day), for the open content of NVIDIA                                           | CC-BY 4.0
+Sun Temple                | [Epic Games](https://developer.nvidia.com/ue4-sun-temple), for the open content of NVIDIA                                                               | CC-BY-NC-SA 4.0, not for commercial use
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

@@ -32,12 +32,7 @@ public static class ZeroDayWorld
     {
         var world = new World();
         var materials = new SharedMaterials(world);
-        var source = ModelImporter.Load(file);
-        var tuned = source.Parts.Select(part => part.Material).Distinct<ModelMaterial>(ReferenceEqualityComparer.Instance).AsParallel()
-            .Select(material => (Material: material, Bumps: material.NormalMap is { } bumps ? TurnGreen(bumps) : null)).AsSequential()
-            .ToDictionary<(ModelMaterial Material, ModelImage? Bumps), ModelMaterial, ModelMaterial>(
-                item => item.Material, item => Tune(item.Material with { NormalMap = item.Bumps }, materials), ReferenceEqualityComparer.Instance);
-        var model = Shapes.Dress(source, part => tuned[part.Material]);
+        var model = OpenContent.Dress(ModelImporter.Load(file), material => Tune(material, materials));
         var clip = model.Clips[0];
         var (still, moving) = RigidParts.Split(model);
         world.Props.Add(new Prop(still, Matrix.Identity));
@@ -63,9 +58,7 @@ public static class ZeroDayWorld
 
         world.Lamps.AddRange(world.GetLamps(0));
 
-        // looks along the first axis, as every camera of an FBX file does
-        var camera = Enumerable.Range(0, model.Nodes.Count).Last(i => model.Nodes[i].Name.StartsWith("DynamicCamera", StringComparison.Ordinal));
-        world.Shots.Add(new Shot(Vector3.Zero, Vector3.Right, Vector3.Zero, Vector3.Right) { Ride = time => model.Animate(clip, time)[camera] });
+        world.Shots.Add(OpenContent.Film(model, "DynamicCamera"));
         world.IsFilm = true;
         world.WalkSpeed = 2;
         world.Mood = new Mood
@@ -84,19 +77,6 @@ public static class ZeroDayWorld
             ShadeRadius = 0.35f
         };
         return world;
-    }
-
-    // turns the green around, because the film has the bumps of DirectX, and the shader has the ones of OpenGL
-    private static ModelImage TurnGreen(ModelImage image)
-    {
-        var bumps = TextureLoader.Decode(image);
-        var colors = new Color[bumps.Width * bumps.Height];
-        for (var i = 0; i < colors.Length; i++)
-        {
-            colors[i] = new Color(bumps.Pixels[i * 4], 255 - bumps.Pixels[(i * 4) + 1], bumps.Pixels[(i * 4) + 2]);
-        }
-
-        return new ModelImage(image.Name, [], colors, bumps.Width, bumps.Height);
     }
 
     private static Vector3 GetShadows(ModelPart part)
@@ -133,11 +113,6 @@ public static class ZeroDayWorld
             return materials.Get(material with { Color = Vector3.Zero, Emissive = material.EmissiveMap is null ? material.Emissive * Glow : new Vector3(Glow) }, Look.Default);
         }
 
-        // finds the roughness in the green of the image and the metal in its blue, because the file only names the color
-        var surface = material.BaseMap is { } color && color.Name.Replace("_BaseColor", "_Specular", StringComparison.Ordinal) is var name && name != color.Name && File.Exists(name)
-            ? new ModelImage(name, File.ReadAllBytes(name))
-            : null;
-        return materials.Get(
-            surface is null ? material with { Roughness = 0.4f } : material with { RoughMap = surface, MetalMap = surface, Roughness = 1, Metallic = 1 }, Look.Default);
+        return materials.Get(material, Look.Default);
     }
 }
