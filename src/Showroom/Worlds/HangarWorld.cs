@@ -189,8 +189,11 @@ public sealed class HangarWorld
         var concrete = CreatePainted("Concrete", Concrete, new Vector3(0.427f, 0.349f, 0.251f));
         var leaf = new ModelMaterial("Vegetation")
         {
-            Color = new Vector3(0.62f, 0.55f, 0.4f), BaseMap = Get("Materials/Vegetation/Vegetation_Albedo.png"), NormalMap = Get("Materials/Vegetation/Vegetation_Normal.png"),
-            Roughness = 0.9f, AlphaMode = AlphaMode.Cutout
+            Color = new Vector3(0.62f, 0.55f, 0.4f),
+            BaseMap = Get("Materials/Vegetation/Vegetation_Albedo.png"),
+            NormalMap = Get("Materials/Vegetation/Vegetation_Normal.png"),
+            Roughness = 0.9f,
+            AlphaMode = AlphaMode.Cutout
         };
         _world.Looks[leaf] = new Look { Wind = 0.25f };
         var cloth = new ModelMaterial("Fabric") { BaseMap = Get("Materials/Misc/Fabric_Albedo.png"), NormalMap = Get("Materials/Misc/Fabric_Normal.png"), Roughness = 0.9f, AlphaMode = AlphaMode.Opaque };
@@ -230,8 +233,13 @@ public sealed class HangarWorld
         var maps = Get($"{Outside}/{image}_arm_1k.jpg");
         var ground = new ModelMaterial(name)
         {
-            Color = ToLinear(color), BaseMap = Get($"{Outside}/{image}_diff_1k.jpg"), NormalMap = Get($"{Outside}/{image}_nor_gl_1k.{normalType}"),
-            RoughMap = maps, OcclusionMap = maps, Roughness = 1, AlphaMode = mode
+            Color = ToLinear(color),
+            BaseMap = Get($"{Outside}/{image}_diff_1k.jpg"),
+            NormalMap = Get($"{Outside}/{image}_nor_gl_1k.{normalType}"),
+            RoughMap = maps,
+            OcclusionMap = maps,
+            Roughness = 1,
+            AlphaMode = mode
         };
         return ground;
     }
@@ -242,7 +250,14 @@ public sealed class HangarWorld
         var (color, maps) = Paint(name, Get($"{start}_Albedo.png"), Get($"{start}_ORM.png"), Get($"{start}_HeightColorMask.png"), Get("Materials/Misc/Grunge.png"), paint);
         return new ModelMaterial(name)
         {
-            BaseMap = color, NormalMap = Get($"{start}_NormalMap.png"), MetalMap = maps, RoughMap = maps, OcclusionMap = maps, Metallic = 1, Roughness = 1, AlphaMode = AlphaMode.Opaque
+            BaseMap = color,
+            NormalMap = Get($"{start}_NormalMap.png"),
+            MetalMap = maps,
+            RoughMap = maps,
+            OcclusionMap = maps,
+            Metallic = 1,
+            Roughness = 1,
+            AlphaMode = AlphaMode.Opaque
         };
     }
 
