@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Downloads parts of open source games into the showroom folder, which the showroom turns into scenes.
-// Needs only Node.js and git. Each pack is pinned to a commit or a revision, and keeps its own license.
+// Needs only Node.js and git. Each pack is pinned to a commit, a revision or a SHA256, and keeps its own license.
 
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addGodotMaterials, downloadAll, listFiles } from './pack_tools.mjs';
+import { addGodotMaterials, downloadAll, downloadZippedModel, listFiles } from './pack_tools.mjs';
 
 const showroom = join(dirname(dirname(fileURLToPath(import.meta.url))), 'showroom');
 
@@ -252,6 +252,24 @@ async function gatherCafe(clone, content) {
 
 const cafeSounds = ['daymusic', 'nightmusic', 'night_bg'].map(name => `Audio/${name}.ogg`);
 
+// takes the parts for glTF of the archives of Intel, which hold every model again for four other programs
+const palaceParts = {
+  830833: '8baa96bd56237c35a5bf98431bd5a1b975340ee1c726c416cd190dc097a445de',
+  726650: '1d4ad073029fdb2a037e1d1fd1020e164900d965a3b9e96c49ca953aa71d555d',
+  726656: '898250821c05904a60cb1f11e62ede87a98b3c5c56338aae9d21b823d837e296',
+  726662: '3d0ab397119505f365bf8b00abeb04caae77d16e6e785e127755c15224fb05c1',
+  726676: '569bb62fe8186b1994b49de17573583bffedc7bc6951c63ccf5910ec0d683974',
+};
+
+async function collectPalace(folder) {
+  // goes on after a part that fails, so that the message names all of them
+  const results = await Promise.allSettled(Object.entries(palaceParts).map(([id, hash]) => downloadZippedModel(`https://cdrdv2.intel.com/v1/dl/getContent/${id}`, hash, folder)));
+  const errors = results.filter(result => result.status === 'rejected').map(result => result.reason.message);
+  if (errors.length > 0) {
+    throw new Error(errors.join('\n'));
+  }
+}
+
 const packs = [
   { name: 'SuperTuxKart', commit: kartRevision, patterns: [...kartTracks, ...karts, ...kartMusic, ...kartSounds], collect: collectKarts },
   {
@@ -338,6 +356,7 @@ const packs = [
     patterns: ['/LICENSE', '/README.md', '/Models/**/*.glb', '/Models/**/*.tscn', '/Scenes/**/*.tscn', '/Materials/**/*.png', '/Materials/**/*.jpg', '!/Materials/Effects/', '!*_disp_1k.png'],
     root: '.',
   },
+  { name: 'Intel Sponza', patterns: Object.entries(palaceParts).flat(), collect: collectPalace },
 ];
 
 // gets one pack when its name is given, to try a change without the others

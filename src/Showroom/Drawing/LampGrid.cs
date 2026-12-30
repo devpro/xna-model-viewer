@@ -11,7 +11,7 @@ public sealed class LampGrid
     public const int Size = 96;
 
     // is written in the shader too
-    public const int LampsPerCell = 8;
+    public const int LampsPerCell = 24;
 
     public LampGrid(IReadOnlyList<Lamp> lamps)
     {

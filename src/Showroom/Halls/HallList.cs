@@ -108,6 +108,26 @@ public static class HallList
             [new(new Vector3(-7, 1.6f, 7), new Vector3(1, 2.6f, -4), new Vector3(3, 0.2f, -0.5f)),
              new(new Vector3(-1, 1.6f, -12.5f), new Vector3(-6, 1.3f, -14), new Vector3(-0.4f, 0.2f, 0.7f)),
              new(new Vector3(14, 3, 8), new Vector3(0, 3, -2), new Vector3(-4, -0.6f, -1)),
-             new(new Vector3(-9.3f, 4.7f, 5.3f), new Vector3(2, 2, -2), new Vector3(3, -0.2f, -1))])
+             new(new Vector3(-9.3f, 4.7f, 5.3f), new Vector3(2, 2, -2), new Vector3(3, -0.2f, -1))]),
+        new Hall("The Palace Courtyard", "Intel Sponza", "Intel Sponza",
+            "The courtyard of a palace near Dubrovnik, with its curtains and its ivy. An older model of it has tested the light of games for twenty years.",
+            "The Falling Leaf", "Guide one leaf from the roof to the fountain with the wind, through the arches and between the curtains.",
+            "Frank Meinl, Katica Putica, Cristiano Siqueira, Timothy Heath, Justin Prazen, Sebastian Herholz, Bruce Cherniak and Anton Kaplanyan, for Intel", "CC-BY 4.0",
+            [],
+            ".", PalaceWorld.LoadDay,
+            [new(new Vector3(-8, 1.8f, 0), new Vector3(9.6f, 3.4f, 0), new Vector3(3, 0.3f, 0)),
+             new(new Vector3(0, 1.7f, 0.6f), new Vector3(-10, 3.6f, 0), new Vector3(-2, 0.2f, 0)),
+             new(new Vector3(-6, 7, 4.6f), new Vector3(6, 6, -1), new Vector3(1.5f, 0.2f, 0)),
+             new(new Vector3(0, 9.5f, 2), new Vector3(-8, 4, -1), new Vector3(1.5f, 0.5f, -1))]),
+        new Hall("Ten Thousand Candles", "Intel Sponza", "Intel Sponza",
+            "The same courtyard at night, with ten thousand candles that hang in the air. They were made to see how many lights a program can draw.",
+            "The Last Candle", "Fly between the candles as a moth, and choose which ones to blow out: the shadows that they leave are the only way through.",
+            "Frank Meinl, Katica Putica, Cristiano Siqueira, Timothy Heath, Justin Prazen, Sebastian Herholz, Bruce Cherniak and Anton Kaplanyan, for Intel", "CC-BY 4.0",
+            [],
+            ".", PalaceWorld.LoadNight,
+            [new(new Vector3(-3, 3.2f, 0), new Vector3(9, 5, 0.5f), new Vector3(3, 0.4f, 0)),
+             new(new Vector3(8, 2, -1), new Vector3(-10, 4, 1), new Vector3(-3, 0.3f, 0.5f)),
+             new(new Vector3(-8, 6.6f, -4.4f), new Vector3(2, 7, 2), new Vector3(1.5f, 0.2f, 0)),
+             new(new Vector3(-10, 1.8f, 0), new Vector3(4, 4, 0), new Vector3(3, 0.3f, 0))])
     ];
 }

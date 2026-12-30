@@ -36,17 +36,18 @@ Old formats                          | [Assimp](https://github.com/assimp/assimp
 
 `scripts/download_showroom.mjs` downloads these parts of games, which keep their own license.
 
-Game                      | Author                                                                                                                     | License
---------------------------|----------------------------------------------------------------------------------------------------------------------------|----------------------------------------
-SuperTuxKart              | Jean-Manuel Clémençon (Samuncle) and the [SuperTuxKart](https://supertuxkart.net) team                                     | CC-BY-SA 3.0 and 4.0
-Godot shooter             | [Juan Linietsky and Fernando Miguel Calabró](https://github.com/godotengine/tps-demo), Christian Fernando Perucchi (music) | CC-BY 3.0
-GDQuest third-person demo | [GDQuest](https://github.com/gdquest-demos/godot-4-3d-third-person-controller)                                             | CC-BY-NC-SA 4.0, not for commercial use
-0 A.D.                    | [Wildfire Games](https://play0ad.com)                                                                                      | CC-BY-SA 3.0
-Pioneer                   | [Pioneer developers](https://github.com/pioneerspacesim/pioneer)                                                           | CC-BY-SA 3.0
-Veloren                   | [Veloren contributors](https://gitlab.com/veloren/veloren)                                                                 | GPL 3.0
-DOGWALK                   | [Blender Studio](https://studio.blender.org/projects/dogwalk/), [mirror](https://github.com/nikitalita/DOGWALK)            | CC-BY 4.0
-Bistro                    | Amazon Lumberyard, [Godot version](https://github.com/Jamsers/Bistro-Demo-Tweaked) by Logan Preshaw and John James Gutib   | CC-BY 4.0, music CC-BY 3.0
-Abandoned Spaceship       | [Jaanus Jaggo (Perfoon)](https://github.com/perfoon/Abandoned-Spaceship-Godot-Demo), ground images by Poly Haven           | CC-BY-NC 4.0, ground images CC0
+Game                      | Author                                                                                                                                                  | License
+--------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------
+SuperTuxKart              | Jean-Manuel Clémençon (Samuncle) and the [SuperTuxKart](https://supertuxkart.net) team                                                                  | CC-BY-SA 3.0 and 4.0
+Godot shooter             | [Juan Linietsky and Fernando Miguel Calabró](https://github.com/godotengine/tps-demo), Christian Fernando Perucchi (music)                              | CC-BY 3.0
+GDQuest third-person demo | [GDQuest](https://github.com/gdquest-demos/godot-4-3d-third-person-controller)                                                                          | CC-BY-NC-SA 4.0, not for commercial use
+0 A.D.                    | [Wildfire Games](https://play0ad.com)                                                                                                                   | CC-BY-SA 3.0
+Pioneer                   | [Pioneer developers](https://github.com/pioneerspacesim/pioneer)                                                                                        | CC-BY-SA 3.0
+Veloren                   | [Veloren contributors](https://gitlab.com/veloren/veloren)                                                                                              | GPL 3.0
+DOGWALK                   | [Blender Studio](https://studio.blender.org/projects/dogwalk/), [mirror](https://github.com/nikitalita/DOGWALK)                                         | CC-BY 4.0
+Bistro                    | Amazon Lumberyard, [Godot version](https://github.com/Jamsers/Bistro-Demo-Tweaked) by Logan Preshaw and John James Gutib                                | CC-BY 4.0, music CC-BY 3.0
+Abandoned Spaceship       | [Jaanus Jaggo (Perfoon)](https://github.com/perfoon/Abandoned-Spaceship-Godot-Demo), ground images by Poly Haven                                        | CC-BY-NC 4.0, ground images CC0
+Intel Sponza              | [Frank Meinl and the team of the add-ons](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html), for Intel | CC-BY 4.0
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

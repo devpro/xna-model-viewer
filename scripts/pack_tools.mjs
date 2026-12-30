@@ -4,10 +4,12 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, posix } from 'node:path';
 import { promisify } from 'node:util';
+import { crc32, inflateRaw } from 'node:zlib';
 
 const run = promisify(execFile);
+const inflate = promisify(inflateRaw);
 const parallelDownloads = 4;
 const parallelFiles = 8;
 
@@ -138,6 +140,100 @@ async function fetchVerified(url, hash) {
   }
 
   return data;
+}
+
+/**
+ * Takes one glTF model out of a large archive on the web, with its images and its license, and leaves the rest there.
+ * The SHA256 covers the name and the bytes of every file, because the one of the archive needs all of it.
+ */
+export async function downloadZippedModel(url, hash, folder) {
+  const get = async (from, to) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const response = await fetch(url, { headers: { range: to === undefined ? `bytes=${from}` : `bytes=${from}-${to}` } });
+        // refuses the whole archive, which a server without ranges sends
+        if (response.status !== 206) {
+          await response.body?.cancel();
+          throw new Error(`${url} gives the status ${response.status}`);
+        }
+
+        return Buffer.from(await response.arrayBuffer());
+      } catch (error) {
+        if (attempt === 3) {
+          throw error;
+        }
+      }
+    }
+  };
+  const entries = await listZip(get, url);
+  const read = async name => {
+    const entry = entries.get(name);
+    if (!entry) {
+      throw new Error(`${url} does not hold ${name}`);
+    }
+
+    // takes a little more than the file, because the header before it has a size that only the header tells
+    const data = await get(entry.start, entry.start + 30 + 1024 + entry.packed);
+    const start = 30 + data.readUInt16LE(26) + data.readUInt16LE(28);
+    const packed = data.subarray(start, start + entry.packed);
+    const content = entry.method === 0 ? packed : await inflate(packed);
+    if (content.length !== entry.size || crc32(content) !== entry.crc) {
+      throw new Error(`${name} is damaged`);
+    }
+
+    return content;
+  };
+
+  const root = [...entries.keys()].find(name => name.endsWith('.gltf'));
+  const model = await read(root);
+  const { images = [], buffers = [] } = JSON.parse(model);
+  const parts = [...images, ...buffers].map(({ uri }) => posix.join(posix.dirname(root), decodeURIComponent(uri)));
+  const licenses = [...entries.keys()].filter(name => /license[^/]*\.txt$/i.test(name));
+  const names = [...new Set([root, ...parts, ...licenses])].sort();
+  const hashes = new Map();
+  const queue = [...names];
+  await Promise.all(Array.from({ length: parallelFiles }, async () => {
+    for (let name = queue.shift(); name; name = queue.shift()) {
+      const content = name === root ? model : await read(name);
+      hashes.set(name, createHash('sha256').update(content).digest('hex'));
+      // stays in the folder, because each name is one that the archive lists and has no way up
+      if (name.startsWith('/') || name.split('/').includes('..')) {
+        throw new Error(`${name} is not a safe name`);
+      }
+
+      await mkdir(dirname(join(folder, name)), { recursive: true });
+      await writeFile(join(folder, name), content);
+    }
+  }));
+
+  const found = createHash('sha256').update(names.map(name => `${hashes.get(name)}  ${name}\n`).join('')).digest('hex');
+  if (found !== hash) {
+    throw new Error(`${url} does not have the expected SHA256, but ${found}`);
+  }
+}
+
+// reads the table at the end of a zip archive
+async function listZip(get, url) {
+  // ends the archive, with a comment of 65535 bytes at most
+  const tail = await get(-65557);
+  const end = tail.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
+  if (end < 0 || tail.readUInt32LE(end + 16) === 0xffffffff) {
+    throw new Error(`${url} is not a zip archive that this script can read`);
+  }
+
+  const size = tail.readUInt32LE(end + 12);
+  const start = tail.readUInt32LE(end + 16);
+  const table = await get(start, start + size - 1);
+  const entries = new Map();
+  for (let at = 0; at < size;) {
+    const [name, extra, comment] = [28, 30, 32].map(field => table.readUInt16LE(at + field));
+    entries.set(table.toString('utf8', at + 46, at + 46 + name), {
+      method: table.readUInt16LE(at + 10), crc: table.readUInt32LE(at + 16), packed: table.readUInt32LE(at + 20), size: table.readUInt32LE(at + 24), start: table.readUInt32LE(at + 42),
+    });
+    at += 46 + name + extra + comment;
+  }
+
+  return entries;
 }
 
 async function download(pack, library) {

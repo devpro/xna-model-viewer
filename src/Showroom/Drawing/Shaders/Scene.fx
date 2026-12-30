@@ -6,7 +6,7 @@
 
 #define PI 3.14159265
 #define FAR 60000
-#define LAMPS_PER_CELL 8
+#define LAMPS_PER_CELL 24
 
 float4x4 ViewProjection;
 float3 EyePosition;
