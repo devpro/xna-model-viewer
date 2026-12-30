@@ -22,5 +22,8 @@ TestResults
 # models from scripts/download_library.mjs
 /library/
 
+# parts of games from scripts/download_showroom.mjs
+/showroom/
+
 # download made by dotnet publish
 /dist/

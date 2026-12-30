@@ -32,6 +32,21 @@ WebXR controllers                    | [Amazon and others](https://github.com/im
 WebXR scenes                         | See the `ATTRIBUTION.md` of each model                                         | CC-BY 3.0
 Old formats                          | [Assimp](https://github.com/assimp/assimp/tree/master/test/models) test files  | See the notes next to the models
 
+## Halls of the showroom
+
+`scripts/download_showroom.mjs` downloads these parts of games, which keep their own license.
+
+Game                      | Author                                                                                                                     | License
+--------------------------|----------------------------------------------------------------------------------------------------------------------------|----------------------------------------
+SuperTuxKart              | Jean-Manuel Clémençon (Samuncle) and the [SuperTuxKart](https://supertuxkart.net) team                                     | CC-BY-SA 3.0 and 4.0
+Godot shooter             | [Juan Linietsky and Fernando Miguel Calabró](https://github.com/godotengine/tps-demo), Christian Fernando Perucchi (music) | CC-BY 3.0
+GDQuest third-person demo | [GDQuest](https://github.com/gdquest-demos/godot-4-3d-third-person-controller)                                             | CC-BY-NC-SA 4.0, not for commercial use
+0 A.D.                    | [Wildfire Games](https://play0ad.com)                                                                                      | CC-BY-SA 3.0
+Pioneer                   | [Pioneer developers](https://github.com/pioneerspacesim/pioneer)                                                           | CC-BY-SA 3.0
+Veloren                   | [Veloren contributors](https://gitlab.com/veloren/veloren)                                                                 | GPL 3.0
+
+[NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
+
 ## Models of the gallery
 
 The models of the gallery in the [README](README.md) are by Eric Chadwick and Darmstadt Graphics Group (car, CC-BY 4.0), Vladimir Petkovic (skull, CC0),

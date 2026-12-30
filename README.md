@@ -65,6 +65,19 @@ A second run only downloads what is missing or has changed.
 
 Any other folder of models that is put in `library` becomes a pack too.
 
+## Showroom
+
+A second program shows what open-source games hold: seven scenes, with their music, their sounds and an idea of a game for each.
+It runs from the source, with the [.NET 10 SDK](https://dotnet.microsoft.com/download), Node.js, git and 1.6 GB:
+
+```bash
+node scripts/download_showroom.mjs
+dotnet run --project src/Showroom -c Release
+```
+
+The window shows the keys, and a game pad does everything too.
+**Menu > Picture** goes from Light to Ultra, for a strong graphics card.
+
 ## Controls
 
 The window shows the keys that act on the current model.

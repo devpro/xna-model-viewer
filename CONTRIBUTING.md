@@ -92,6 +92,22 @@ Option                | Effect
 `--press B,W`         | Presses keys one after the other, before the screenshot
 `--click 90x60,r9x9`  | Clicks after the keys, at places in pixels, with `r` for the right button
 
+## Options of the showroom
+
+These options come after `--`, for `src/Showroom`.
+
+Option                      | Effect
+----------------------------|------------------------------------------------------------------
+`--hall 3`                  | Opens a hall, from 1 to 7
+`--screenshot <file>`       | Saves a PNG file, then exits
+`--shot 2`                  | Chooses the view of the screenshot, or every view with 0
+`--pose x,y,z,tx,ty,tz`     | Looks from a place to another one, instead of a view
+`--frames 60`               | Sets the number of updates before the screenshot
+`--size 1920x1200`          | Sets the size of the picture
+`--quality Ultra`           | Sets the picture: Light, Beautiful or Ultra
+`--press Down,Escape`       | Presses keys one after the other, before the screenshot
+`--hide`                    | Hides the text
+
 ## Material shader
 
 `src/ModelViewer/Drawing/Shaders/Material.fx` gives the color of each pixel, and its comments explain each step.
@@ -104,6 +120,8 @@ After a change, this command compiles it again, on Windows:
 dotnet tool restore
 dotnet mgfxc src/ModelViewer/Drawing/Shaders/Material.fx src/ModelViewer/Drawing/Shaders/Material.mgfxo /Profile:OpenGL
 ```
+
+The two shaders in `src/Showroom/Drawing/Shaders` follow the same rule.
 
 ## Inspirations
 

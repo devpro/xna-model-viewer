@@ -18,5 +18,7 @@
     <File Path=".github/workflows/ci.yaml" />
   </Folder>
   <Project Path="src/ModelViewer/ModelViewer.csproj" />
+  <Project Path="src/Showroom/Showroom.csproj" />
   <Project Path="test/ModelViewer.UnitTests/ModelViewer.UnitTests.csproj" />
+  <Project Path="test/Showroom.UnitTests/Showroom.UnitTests.csproj" />
 </Solution>

@@ -9,8 +9,11 @@ Path                            | Role
 `src/ModelViewer/Scene`         | Model in memory: nodes, parts, bones, animations. Needs no graphics device
 `src/ModelViewer/Drawing`       | Camera, model, ground, background, text and key hints
 `src/ModelViewer/ViewerGame.cs` | Reads the input and links the rest
+`src/Showroom`                  | Second program: scenes and sounds from open-source games, drawn with a renderer of its own
 `scripts/download_library.mjs`  | Downloads the free models into `library`, which git ignores
+`scripts/download_showroom.mjs` | Downloads the parts of games into `showroom`, which git ignores
 `test/ModelViewer.UnitTests`    | Tests, which never open a window
+`test/Showroom.UnitTests`       | Tests of the showroom, which need no download
 
 ## Working rules
 
