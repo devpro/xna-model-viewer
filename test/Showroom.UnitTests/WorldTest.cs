@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Xml.Linq;
 using AwesomeAssertions;
 using Microsoft.Xna.Framework;
@@ -129,9 +130,27 @@ public class WorldTest
     }
 
     [Fact]
+    public void ReadNodeTransform_combines_scale_rotation_and_translation()
+    {
+        using var document = JsonDocument.Parse("""{"scale":[2,2,2],"rotation":[0,0.7071068,0,0.7071068],"translation":[3,4,5]}""");
+
+        var place = DogwalkWorld.ReadNodeTransform(document.RootElement);
+
+        place.Translation.Should().Be(new Vector3(3, 4, 5));
+        Vector3.Distance(Vector3.TransformNormal(Vector3.Right, place), new Vector3(0, 0, -2)).Should().BeLessThan(0.01f);
+    }
+
+    [Fact]
+    public void HexCenter_places_adjacent_tiles_at_one_hex_spacing()
+    {
+        Vector3.Distance(ColonyWorld.HexCenter(0, 0), ColonyWorld.HexCenter(1, 0)).Should().BeApproximately(1.732f, 0.01f);
+        Vector3.Distance(ColonyWorld.HexCenter(0, 0), ColonyWorld.HexCenter(0, 1)).Should().BeApproximately(1.732f, 0.01f);
+    }
+
+    [Fact]
     public void Halls_say_who_made_them_and_what_they_could_become()
     {
-        HallList.All.Should().HaveCount(7);
+        HallList.All.Should().HaveCount(19);
         HallList.All.Should().OnlyContain(hall => hall.Credits.Length > 0 && hall.Licence.Length > 0 && hall.Idea.Length > 0 && hall.Shots.Count > 0);
         // refuses the end that Windows cuts from the name of a folder
         HallList.All.Should().OnlyContain(hall => !hall.Pack.EndsWith('.') && !hall.Pack.EndsWith(' '));

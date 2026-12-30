@@ -94,7 +94,10 @@ export async function addGodotMaterials(clone, content) {
 
 // changes with the list of files too, so that an edit of this script updates the library
 const getVersion = pack => [
-  pack.commit, ...(pack.patterns ?? []), JSON.stringify(pack.renames ?? {}), ...(pack.copies ?? []).map(String), ...[pack.fix, pack.choose, pack.collect].filter(step => step).map(String),
+  pack.commit, ...(pack.patterns ?? []), JSON.stringify(pack.renames ?? {}), ...(pack.copies ?? []).map(String),
+  ...[pack.fix, pack.choose, pack.collect].filter(step => step).map(String),
+  ...(pack.extras ? [JSON.stringify(pack.extras)] : []),
+  ...(pack.lfsBatch ? [pack.lfsBatch] : []),
 ].join('\n');
 
 async function isCurrent(pack, library) {
@@ -108,18 +111,42 @@ async function isCurrent(pack, library) {
 // replaces each pointer of Git LFS by its file, so that nobody has to install Git LFS
 // verifies the file, because git only verifies the pointer
 async function downloadLargeFiles(pack, clone, files) {
-  const queue = [...files];
-  await Promise.all(Array.from({ length: parallelFiles }, async () => {
-    for (let file = queue.shift(); file; file = queue.shift()) {
-      const handle = await open(join(clone, file));
-      const { buffer, bytesRead } = await handle.read(Buffer.alloc(200), 0, 200, 0).finally(() => handle.close());
-      const hash = buffer.toString('latin1', 0, bytesRead).match(/^version https:\/\/git-lfs[^\n]*\noid sha256:([0-9a-f]{64})\n/)?.[1];
-      if (!hash) {
-        continue;
-      }
+  const pointers = [];
+  for (const file of files) {
+    const handle = await open(join(clone, file));
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(200), 0, 200, 0).finally(() => handle.close());
+    const text = buffer.toString('latin1', 0, bytesRead);
+    const match = text.match(/^version https:\/\/git-lfs[^\n]*\noid sha256:([0-9a-f]{64})\nsize (\d+)/);
+    if (match) {
+      pointers.push({ file, hash: match[1], size: Number(match[2]) });
+    }
+  }
 
-      const data = await fetchVerified(`${pack.lfs}/${pack.commit}/${file.split('/').map(encodeURIComponent).join('/')}`, hash);
-      await writeFile(join(clone, file), data);
+  const urls = new Map();
+  if (pack.lfsBatch && pointers.length > 0) {
+    const response = await fetch(`${pack.lfsBatch}/objects/batch`, {
+      method: 'POST',
+      headers: { Accept: 'application/vnd.git-lfs+json', 'Content-Type': 'application/vnd.git-lfs+json' },
+      body: JSON.stringify({ operation: 'download', transfers: ['basic'], objects: pointers.map(({ hash, size }) => ({ oid: hash, size })) }),
+    });
+    if (!response.ok) {
+      throw new Error(`${pack.lfsBatch} gives the status ${response.status}`);
+    }
+
+    const body = await response.json();
+    for (const item of body.objects ?? []) {
+      if (item.actions?.download?.href) {
+        urls.set(item.oid, item.actions.download.href);
+      }
+    }
+  }
+
+  const queue = [...pointers];
+  await Promise.all(Array.from({ length: parallelFiles }, async () => {
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      const url = urls.get(item.hash) ?? `${pack.lfs}/${pack.commit}/${item.file.split('/').map(encodeURIComponent).join('/')}`;
+      const data = await fetchVerified(url, item.hash);
+      await writeFile(join(clone, item.file), data);
     }
   }));
 }
@@ -182,7 +209,7 @@ async function download(pack, library) {
       }
     }
 
-    if (pack.lfs) {
+    if (pack.lfs || pack.lfsBatch) {
       const { stdout: names } = await git('ls-files', '-t', '-z');
       const files = names.split('\0').filter(line => line.startsWith('H ')).map(line => line.slice(2));
       // takes only what the scene draws, because a game keeps thousands of images that it does not need
@@ -192,6 +219,26 @@ async function download(pack, library) {
       }
 
       await downloadLargeFiles(pack, clone, wanted ? files.filter(name => wanted.has(name)) : files);
+    }
+
+    // downloads pinned companion repositories, such as submodules for textures or music
+    for (const extra of pack.extras ?? []) {
+      const sub = join(clone, `.extra.${Math.random().toString(36).slice(2)}`);
+      const subGit = (...args) => run('git', ['-C', sub, ...args], { maxBuffer: 64 * 1024 * 1024, env });
+      await mkdir(sub, { recursive: true });
+      try {
+        await subGit('init', '--quiet');
+        await subGit('config', 'core.longpaths', 'true');
+        await subGit('config', 'core.autocrlf', 'false');
+        await subGit('remote', 'add', 'origin', extra.url);
+        await subGit('sparse-checkout', 'set', '--no-cone', ...extra.patterns);
+        await subGit('fetch', '--quiet', '--depth', '1', '--filter=blob:none', 'origin', extra.commit);
+        await subGit('checkout', '--quiet', extra.commit);
+        await rm(join(sub, '.git'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        await cp(join(sub, extra.root ?? '.'), join(content, extra.to), { recursive: true });
+      } finally {
+        await rm(sub, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
     }
 
     // comes before the renames, because it can take a file from outside of the models
