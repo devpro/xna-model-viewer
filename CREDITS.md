@@ -46,6 +46,7 @@ Pioneer                   | [Pioneer developers](https://github.com/pioneerspace
 Veloren                   | [Veloren contributors](https://gitlab.com/veloren/veloren)                                                                 | GPL 3.0
 DOGWALK                   | [Blender Studio](https://studio.blender.org/projects/dogwalk/), [mirror](https://github.com/nikitalita/DOGWALK)            | CC-BY 4.0
 Bistro                    | Amazon Lumberyard, [Godot version](https://github.com/Jamsers/Bistro-Demo-Tweaked) by Logan Preshaw and John James Gutib   | CC-BY 4.0, music CC-BY 3.0
+Abandoned Spaceship       | [Jaanus Jaggo (Perfoon)](https://github.com/perfoon/Abandoned-Spaceship-Godot-Demo), ground images by Poly Haven           | CC-BY-NC 4.0, ground images CC0
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

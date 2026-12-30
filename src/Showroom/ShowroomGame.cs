@@ -476,9 +476,14 @@ public sealed class ShowroomGame : Game
         var isPad = _controls.IsPad;
         List<PanelLine> lines =
         [
-            new(LineKind.Item, "Next or last hall", isPad ? "RB, LB" : "Page Down, Page Up"), new(LineKind.Item, "Choose and play a sound", isPad ? "D-pad, A" : "Up, Down, Enter"),
+            new(LineKind.Item, "Next or last hall", isPad ? "RB, LB" : "Page Down, Page Up"),
             new(LineKind.Item, "Next view", isPad ? "D-pad right" : "Right"), new(LineKind.Item, "Fly", isPad ? "sticks, RT, LT" : "WASD or ZQSD, mouse button")
         ];
+        if (Hall.Tracks.Count > 0)
+        {
+            lines.Insert(1, new(LineKind.Item, "Choose and play a sound", isPad ? "D-pad, A" : "Up, Down, Enter"));
+        }
+
         if (_camera.IsFree)
         {
             lines.Add(new(LineKind.Item, "Back to the tour", isPad ? "Y" : "T"));

@@ -98,6 +98,16 @@ public static class HallList
             [new(new Vector3(4, 2, -18), new Vector3(-6, 3, -8), new Vector3(-1, 0.4f, 3)),
              new(new Vector3(-9.5f, 1.7f, 1), new Vector3(-6, 1.2f, -3), new Vector3(0.6f, 0.2f, 0.6f)),
              new(new Vector3(-20, 3, 4), new Vector3(-2, 4, -6), new Vector3(4, -0.6f, 1)),
-             new(new Vector3(2, 3, -40), new Vector3(-2, 4, -10), new Vector3(-1.5f, -0.6f, 5))])
+             new(new Vector3(2, 3, -40), new Vector3(-2, 4, -10), new Vector3(-1.5f, -0.6f, 5))]),
+        new Hall("The Lost Hangar", "Abandoned Spaceship", "Abandoned Spaceship",
+            "A small spaceship left in a hangar that the forest takes back, with a hammock and an arcade machine. The scene has no sounds of its own.",
+            "Last Flight Out", "Wake up under the ship, find the missing parts between the ivy and the rubble, and repair it before the lamps run out.",
+            "Jaanus Jaggo (Perfoon), ground images by Poly Haven", "CC-BY-NC 4.0, for non-commercial use",
+            [],
+            "Models", HangarWorld.Load,
+            [new(new Vector3(-7, 1.6f, 7), new Vector3(1, 2.6f, -4), new Vector3(3, 0.2f, -0.5f)),
+             new(new Vector3(-1, 1.6f, -12.5f), new Vector3(-6, 1.3f, -14), new Vector3(-0.4f, 0.2f, 0.7f)),
+             new(new Vector3(14, 3, 8), new Vector3(0, 3, -2), new Vector3(-4, -0.6f, -1)),
+             new(new Vector3(-9.3f, 4.7f, 5.3f), new Vector3(2, 2, -2), new Vector3(3, -0.2f, -1))])
     ];
 }

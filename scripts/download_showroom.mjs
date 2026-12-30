@@ -330,6 +330,14 @@ const packs = [
     root: 'bistro',
     fix: gatherCafe,
   },
+  {
+    name: 'Abandoned Spaceship',
+    url: 'https://github.com/perfoon/Abandoned-Spaceship-Godot-Demo',
+    commit: '5ddf086848abdcb67414406d148dc81a8b06b15b',
+    // leaves out the baked light and the copies of the meshes, which only Godot reads
+    patterns: ['/LICENSE', '/README.md', '/Models/**/*.glb', '/Models/**/*.tscn', '/Scenes/**/*.tscn', '/Materials/**/*.png', '/Materials/**/*.jpg', '!/Materials/Effects/', '!*_disp_1k.png'],
+    root: '.',
+  },
 ];
 
 // gets one pack when its name is given, to try a change without the others

@@ -14,6 +14,9 @@ public sealed record GodotNode(string Name, string Type, string? Resource, Matri
 /// </summary>
 public static partial class GodotScene
 {
+    // stops a scene that holds itself, because a file is never trusted
+    private const int DeepestScene = 12;
+
     public static List<GodotNode> Read(string text)
     {
         var resources = Resources().Matches(text).ToDictionary(match => match.Groups["id"].Value, match => match.Groups["path"].Value);
@@ -58,6 +61,81 @@ public static partial class GodotScene
     }
 
     /// <summary>
+    /// Reads a scene with all the scenes inside it. The values name the files that they use, and not their numbers in the scene.
+    /// </summary>
+    public static List<GodotNode> ReadNested(string path, Func<string, string?> getText)
+    {
+        var scenes = new Dictionary<string, List<GodotNode>>();
+        var nodes = new List<GodotNode>();
+        Walk(path, null, 0);
+        return nodes;
+
+        void Walk(string file, GodotNode? outer, int depth)
+        {
+            var root = Matrix.Identity;
+            foreach (var (i, inner) in GetScene(file).Index())
+            {
+                var node = inner;
+                if (i > 0)
+                {
+                    node = inner with { Place = inner.Place * root };
+                }
+                else
+                {
+                    // lets the outer scene change the first node, or empty a value of it with null
+                    // forgets the place that the inner scene gives when the outer one has its own, as Godot does
+                    if (outer is not null)
+                    {
+                        var values = inner.Values.Concat(outer.Values).GroupBy(item => item.Key).Select(group => group.Last())
+                            .Where(item => item.Value != "null").ToDictionary(item => item.Key, item => item.Value);
+                        node = inner with { Name = outer.Name, Place = outer.Values.ContainsKey("transform") ? outer.Place : inner.Place * outer.Place, Values = values };
+                    }
+
+                    root = node.Place;
+                }
+
+                if (node.Values.GetValueOrDefault("visible") == "false")
+                {
+                    // hides the whole scene with its first node
+                    if (i == 0)
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                if (node.Resource?.EndsWith(".tscn", StringComparison.Ordinal) == true && depth < DeepestScene)
+                {
+                    Walk(node.Resource, node, depth + 1);
+                }
+                else
+                {
+                    nodes.Add(node);
+                }
+            }
+        }
+
+        List<GodotNode> GetScene(string file)
+        {
+            if (!scenes.TryGetValue(file, out var scene))
+            {
+                var text = getText(file) ?? "";
+                var resources = Resources().Matches(text).ToDictionary(match => match.Groups["id"].Value, match => match.Groups["path"].Value);
+                scene = [.. Read(text).Select(node => node with { Values = node.Values.ToDictionary(item => item.Key, item => Name(item.Value, resources)) })];
+                scenes[file] = scene;
+            }
+
+            return scene;
+        }
+
+        static string Name(string value, Dictionary<string, string> resources)
+        {
+            return Link().Match(value) is { Success: true } match ? resources.GetValueOrDefault(match.Groups[1].Value, value) : value;
+        }
+    }
+
+    /// <summary>
     /// Reads the numbers of a value, such as a color.
     /// </summary>
     public static float[] ReadNumbers(string value)
@@ -86,6 +164,9 @@ public static partial class GodotScene
 
     [GeneratedRegex("""instance=ExtResource\("([^"]+)"\)""")]
     private static partial Regex Instance();
+
+    [GeneratedRegex("""^ExtResource\("([^"]+)"\)$""")]
+    private static partial Regex Link();
 
     [GeneratedRegex(@"-?\d+(\.\d+)?(e[+-]?\d+)?")]
     private static partial Regex Numbers();
