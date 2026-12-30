@@ -38,7 +38,7 @@ public class WorldTest
     [InlineData("", 1)]
     public void RestoreSize_takes_off_the_unit(string file, float expected)
     {
-        var model = ForumWorld.RestoreSize(CreateGround(2, 1), file);
+        var model = AncientBuilder.RestoreSize(CreateGround(2, 1), file);
 
         model.Nodes[0].Rest.Right.X.Should().BeApproximately(expected, 0.01f);
     }
@@ -143,7 +143,7 @@ public class WorldTest
     [Fact]
     public void Halls_say_who_made_them_and_what_they_could_become()
     {
-        HallList.All.Should().HaveCount(20);
+        HallList.All.Should().HaveCount(21);
         HallList.All.Should().OnlyContain(hall => hall.Credits.Length > 0 && hall.Licence.Length > 0 && hall.Idea.Length > 0 && hall.Shots.Count > 0);
         // refuses the end that Windows cuts from the name of a folder
         HallList.All.Should().OnlyContain(hall => !hall.Pack.EndsWith('.') && !hall.Pack.EndsWith(' '));

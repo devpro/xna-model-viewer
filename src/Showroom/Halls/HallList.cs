@@ -212,6 +212,21 @@ public static class HallList
              new(new Vector3(17.2f, 1.35f, 7.3f), new Vector3(17, 0.7f, 6.2f), new Vector3(0.3f, 0.1f, 0)),
              new(new Vector3(23, 3.5f, 6), new Vector3(10, 1.5f, 5), new Vector3(-1.5f, 0.2f, 0)),
              new(new Vector3(20.5f, 7.3f, -1.5f), new Vector3(12, 6.2f, -1), new Vector3(-1.2f, 0, 0)),
-             new(new Vector3(11, 7.2f, -1.2f), new Vector3(10.4f, 4, 6), new Vector3(0.8f, 0, 0))])
+             new(new Vector3(11, 7.2f, -1.2f), new Vector3(10.4f, 4, 6), new Vector3(0.8f, 0, 0))]),
+        new Hall("The Nile", "0 A.D.", "0 AD",
+            "A town of the Ptolemies on the river, with its library, its avenue of sphinxes and its lighthouse. The pyramids of Kush stand in the desert behind.",
+            "The Flood", "Read the river each year, choose the fields to sow, and fill the granaries before the water comes back.",
+            "Wildfire Games, wildfiregames.com", "CC-BY-SA 3.0",
+            [new("Along the Nile", "audio/music/Along_the_Nile.ogg", true), new("Valley of the Nile", "audio/music/Valley_of_the_Nile.ogg", true), new("Ammon-Ra", "audio/music/Ammon-Ra.ogg", true),
+             new("Port", "audio/ambient/building/amb_port_20.ogg"), new("Birds of the river", "audio/ambient/dayscape/day_tropical_10.ogg")],
+            "art/meshes", NileWorld.Load,
+            [new(new Vector3(-24, 26, 132), new Vector3(4, 6, -20), new Vector3(5, -4, -8)),
+             new(new Vector3(1.5f, 4.2f, 30), new Vector3(0, 5, -60), new Vector3(0, 0.2f, -5)),
+             new(new Vector3(-44, 9, 82), new Vector3(60, 8, 20), new Vector3(6, 0, 1)),
+             new(new Vector3(0, 90, -20), new Vector3(0, 0, -190), new Vector3(0, -6, -6)),
+             new(new Vector3(-60, 5, 126), new Vector3(20, 2, 150), new Vector3(5, 0, 0)),
+             new(new Vector3(39, 3.4f, 36), new Vector3(60, 2.5f, 20), new Vector3(3, 0.2f, 0)),
+             new(new Vector3(0, 5, -52), new Vector3(0, 8, -90), new Vector3(0, 0.6f, -1.5f)),
+             new(new Vector3(170, 22, 110), new Vector3(60, 4, 30), new Vector3(-6, -0.5f, 0))])
     ];
 }

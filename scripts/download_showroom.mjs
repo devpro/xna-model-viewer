@@ -125,9 +125,21 @@ const ancientActors = [
   ...['mediterranean_cypress', 'mediterranean_cypress_tall', 'cypress_mediterranean_wild', 'olive', 'pine_maritime', 'aleppo_pine', 'poplar_lombardy', 'lavender_bush_01']
     .map(name => `flora/trees/${name}`),
   ...['bush_medit_la', 'bush_medit_me_lush', 'bush_medit_sm_lush', 'bush_hedge'].map(name => `props/flora/${name}`),
+  ...['wonder', 'library', 'lighthouse', 'civic_centre', 'temple', 'temple_2', 'market', 'house', 'fortress', 'barracks', 'dock', 'kiosk', 'farmstead', 'storehouse', 'blacksmith', 'statue_isis',
+    'stall_big', 'stall_med', 'stall_small_a', 'stall_small_b', 'merchant_ship', 'fishing_boat', 'quinquereme', 'trireme'].map(name => `structures/ptolemies/${name}`),
+  ...['pyramid_large', 'pyramid_small', 'temple_amun', 'shrine', 'house', 'wonder', 'merchant_sail'].map(name => `structures/kushites/${name}`),
+  ...['citizen_female', 'citizen_male', 'female_citizen', 'healer', 'fisherman', 'infantry_pikeman_e', 'infantry_swordsman_e', 'hero_infantry_archer_cleopatra', 'camel_archer_b_m', 'camel_archer_b_r']
+    .map(name => `units/ptolemies/${name}`),
+  ...['citizen_female', 'citizen_male', 'healer', 'trader', 'infantry_archer_e', 'infantry_spearman_e'].map(name => `units/kushites/${name}`),
+  ...['camel', 'crocodile', 'hippopotamus', 'donkey', 'cow', 'sanga_cattle', 'gazelle', 'giraffe_adult'].map(name => `fauna/${name}`),
+  ...['palm_date_new', 'palm_date_new_2', 'palm_date_new_3', 'palm_date_new_4', 'palm_date_new_fruit', 'palm_doum', 'palm_senegal_date', 'acacia', 'tamarix', 'fig'].map(name => `flora/trees/${name}`),
+  ...['papyrus', 'cattails', 'reeds_giant', 'reeds_pond_lush_a', 'water_lillies', 'bush_desert_a', 'bush_desert_dry_a', 'plant_desert_a', 'grass_field_lush_tall'].map(name => `props/flora/${name}`),
+  ...['kushites/statue_ram', 'kushites/statue_lion'].map(name => `props/structures/${name}`),
+  ...['obelisk', 'obelisk_b', 'statues_ptol', 'amphorae', 'block_sandstone', 'blocks_sandstone_pile_a', 'produce_bins', 'well_1_c'].map(name => `props/special/eyecandy/${name}`),
 ].map(name => `${name}.xml`);
-const ancientGrounds = ['italy/paving_rome', 'italy/paving_pompeii', 'medit_grass_wild_2', 'medit_city_pavement', 'medit_dirt_e'];
-const ancientSounds = ['music/Juno_Protect_You', 'music/Roman_Ingenuity', 'music/Mediterranean_Waves', 'ambient/dayscape/day_temperate_gen_01', 'ambient/building/amb_trade_20',
+const ancientGrounds = ['italy/paving_rome', 'italy/paving_pompeii', 'medit_grass_wild_2', 'medit_city_pavement', 'medit_dirt_e', 'sahara/sand_02', 'sahara/farmland_01',
+  'desert_city_tile_plaza'];
+const ancientSounds = ['music/Along_the_Nile', 'music/Valley_of_the_Nile', 'music/Ammon-Ra', 'ambient/building/amb_port_20', 'ambient/dayscape/day_tropical_10', 'music/Juno_Protect_You', 'music/Roman_Ingenuity', 'music/Mediterranean_Waves', 'ambient/dayscape/day_temperate_gen_01', 'ambient/building/amb_trade_20',
   'actor/human/movement/Footsteps/Footstep_Rock_Walking'].map(name => `${name}.ogg`);
 
 // follows the description of each building and person, down to the images and the moves
