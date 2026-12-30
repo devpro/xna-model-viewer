@@ -199,6 +199,19 @@ public static class HallList
             [new(new Vector3(-24, 8, -16), new Vector3(0, 8, 2), new Vector3(3, 0.5f, -2)),
              new(new Vector3(-7, 5, 4), new Vector3(3, 5.5f, -4), new Vector3(0.8f, 0.3f, 0.8f)),
              new(new Vector3(0.6f, 3, 55), new Vector3(-1.5f, 2, 43), new Vector3(-0.4f, 0.2f, -2)),
-             new(new Vector3(24, 14, -36), new Vector3(0, 6, 0), new Vector3(-6, 1, -2))])
+             new(new Vector3(24, 14, -36), new Vector3(0, 6, 0), new Vector3(-6, 1, -2))]),
+        new Hall("San Miguel", "Rendering research", "San Miguel",
+            "The courtyard of a hacienda in Mexico, with its tables laid under the trees. It is on the cover of a book about the drawing of light.",
+            "The Last Guest", "Find who left the table before the coffee, from the plates, the chairs and the flowers.",
+            "Guillermo M. Leal Llaguno, from the archive of Morgan McGuire", "CC-BY 3.0, for research and education",
+            [],
+            "", CourtyardWorld.Load,
+            [new(new Vector3(22, 1.7f, 11.5f), new Vector3(12, 1.5f, 1), new Vector3(-1.5f, 0, -0.5f)),
+             new(new Vector3(14.5f, 1.8f, 8.5f), new Vector3(15.1f, 0.8f, 3.8f), new Vector3(0.8f, 0, -0.6f)),
+             new(new Vector3(8, 1.5f, -1.5f), new Vector3(20, 1.2f, -1.8f), new Vector3(1.2f, 0, 0)),
+             new(new Vector3(17.2f, 1.35f, 7.3f), new Vector3(17, 0.7f, 6.2f), new Vector3(0.3f, 0.1f, 0)),
+             new(new Vector3(23, 3.5f, 6), new Vector3(10, 1.5f, 5), new Vector3(-1.5f, 0.2f, 0)),
+             new(new Vector3(20.5f, 7.3f, -1.5f), new Vector3(12, 6.2f, -1), new Vector3(-1.2f, 0, 0)),
+             new(new Vector3(11, 7.2f, -1.2f), new Vector3(10.4f, 4, 6), new Vector3(0.8f, 0, 0))])
     ];
 }

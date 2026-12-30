@@ -280,6 +280,11 @@ const templeHash = '672b2ee05f5c7f3b51b56602d7ffe1cb2ce17a7df4038109dda942872aec
 // leaves out the images of the sky, because the showroom draws its own
 const collectTemple = folder => downloadZip('https://developer.nvidia.com/downloads/sun-temple', templeHash, folder, name => !name.endsWith('.hdr'));
 
+const courtyardHash = '85874077735808150e679b3c71d70a37a270cb8833f4911325aa1099da3f7d4a';
+
+// leaves out the light version of the model
+const collectCourtyard = folder => downloadZip('https://casual-effects.com/g3d/data10/research/model/San_Miguel/San_Miguel.zip', courtyardHash, folder, name => !name.includes('low-poly'));
+
 const packs = [
   { name: 'SuperTuxKart', commit: kartRevision, patterns: [...kartTracks, ...karts, ...kartMusic, ...kartSounds], collect: collectKarts },
   {
@@ -377,6 +382,7 @@ const packs = [
   { name: 'Intel Sponza', patterns: Object.entries(palaceParts).flat(), collect: collectPalace },
   { name: 'Zero-Day', patterns: [zeroDayHash], collect: collectZeroDay },
   { name: 'Sun Temple', patterns: [templeHash], collect: collectTemple },
+  { name: 'San Miguel', patterns: [courtyardHash], collect: collectCourtyard },
 ];
 
 // gets one pack when its name is given, to try a change without the others
