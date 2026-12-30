@@ -88,6 +88,16 @@ public static class HallList
             [new(new Vector3(-8, 4.2f, 11), new Vector3(1.5f, 1.4f, 0.5f), new Vector3(5, -0.5f, -2)),
              new(new Vector3(28, 7, 16), new Vector3(14, 1.5f, 29), new Vector3(-5, -1, 4)),
              new(new Vector3(10, 9, 44), new Vector3(22, 2, 58), new Vector3(6, -1.5f, -2)),
-             new(new Vector3(34, 5.5f, 18), new Vector3(46, 2.2f, 28), new Vector3(3, 0.5f, 4))])
+             new(new Vector3(34, 5.5f, 18), new Vector3(46, 2.2f, 28), new Vector3(3, 0.5f, 4))]),
+        new Hall("The Bistro", "Amazon Lumberyard", "Bistro",
+            "A street of Paris in the evening, around a small restaurant with its tables, its lanterns and its flowers. Made to show what a game engine can do.",
+            "Last Orders", "Run the bistro for one evening: light the lanterns, set the tables, and learn the story of each guest before the street goes to sleep.",
+            "Amazon Lumberyard, Logan Preshaw and John James Gutib, music by Aaron James Gutib", "CC-BY 4.0, music CC-BY 3.0",
+            [new("Blissful Bistro", "nightmusic.ogg", true), new("Bright Bistro", "daymusic.ogg", true), new("Night in the street", "night_bg.ogg")],
+            ".", BistroWorld.Load,
+            [new(new Vector3(4, 2, -18), new Vector3(-6, 3, -8), new Vector3(-1, 0.4f, 3)),
+             new(new Vector3(-9.5f, 1.7f, 1), new Vector3(-6, 1.2f, -3), new Vector3(0.6f, 0.2f, 0.6f)),
+             new(new Vector3(-20, 3, 4), new Vector3(-2, 4, -6), new Vector3(4, -0.6f, 1)),
+             new(new Vector3(2, 3, -40), new Vector3(-2, 4, -10), new Vector3(-1.5f, -0.6f, 5))])
     ];
 }

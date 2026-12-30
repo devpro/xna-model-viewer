@@ -45,6 +45,7 @@ GDQuest third-person demo | [GDQuest](https://github.com/gdquest-demos/godot-4-3
 Pioneer                   | [Pioneer developers](https://github.com/pioneerspacesim/pioneer)                                                           | CC-BY-SA 3.0
 Veloren                   | [Veloren contributors](https://gitlab.com/veloren/veloren)                                                                 | GPL 3.0
 DOGWALK                   | [Blender Studio](https://studio.blender.org/projects/dogwalk/), [mirror](https://github.com/nikitalita/DOGWALK)            | CC-BY 4.0
+Bistro                    | Amazon Lumberyard, [Godot version](https://github.com/Jamsers/Bistro-Demo-Tweaked) by Logan Preshaw and John James Gutib   | CC-BY 4.0, music CC-BY 3.0
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

@@ -3,7 +3,7 @@
 // Needs only Node.js and git. Each pack is pinned to a commit or a revision, and keeps its own license.
 
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, posix } from 'node:path';
+import { basename, dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addGodotMaterials, downloadAll, listFiles } from './pack_tools.mjs';
 
@@ -201,6 +201,57 @@ async function fixAddresses(clone, content) {
   }
 }
 
+const cafeNames = text => Object.fromEntries([...text.matchAll(/^\[ext_resource type="Material".*path="([^"]+)" id="([^"]+)"/gm)].map(match => [match[2], basename(match[1], '.tres')]));
+
+// gives the models of the street their materials, which only the scenes of Godot name
+async function gatherCafe(clone, content) {
+  await mkdir(content, { recursive: true });
+  const models = await listFiles(join(clone, 'Meshes'), '.glb');
+  for (const file of models) {
+    const name = relative(join(clone, 'Meshes'), file).slice(0, -'.glb'.length);
+    const scene = await readFile(join(clone, 'Scenes', `${name}.tscn`), 'utf8');
+    const names = cafeNames(scene);
+    const chosen = new Map();
+    for (const block of scene.split(/^(?=\[)/m)) {
+      const node = block.match(/^\[node name="([^"]+)"/)?.[1];
+      const material = names[block.match(/^surface_material_override\/0 = ExtResource\("([^"]+)"\)/m)?.[1]];
+      if (node && material) {
+        chosen.set(node, material);
+      }
+    }
+
+    const data = await readFile(file);
+    const end = 20 + data.readUInt32LE(12);
+    const model = JSON.parse(data.toString('utf8', 20, end));
+    model.materials = [...new Set(chosen.values())].map(material => ({ name: material }));
+    for (const node of model.nodes.filter(node => node.mesh !== undefined)) {
+      // writes the name as Godot does, which refuses these signs
+      const material = model.materials.findIndex(entry => entry.name === chosen.get(node.name.replace(/[.:@/"%]/g, '_')));
+      if (material < 0) {
+        // leaves out what has no material, because it only blocks the light in the game
+        delete node.mesh;
+        continue;
+      }
+
+      model.meshes[node.mesh].primitives.forEach(primitive => primitive.material = material);
+    }
+
+    const text = Buffer.from(JSON.stringify(model));
+    const json = Buffer.concat([text, Buffer.alloc(-text.length & 3, ' ')]);
+    const head = Buffer.from(data.subarray(0, 20));
+    head.writeUInt32LE(20 + json.length + data.length - end, 8);
+    head.writeUInt32LE(json.length, 12);
+    await writeFile(join(content, basename(file)), Buffer.concat([head, json, data.subarray(end)]));
+  }
+
+  await addGodotMaterials(clone, content);
+  for (const name of ['LICENSE-ASSETS', 'ATTRIBUTION', 'MainScene.tscn', 'Meshes/Bent_Quad.obj', 'Textures/Miscellaneous/MASTER_Room_Interior_BaseColor.dds', ...cafeSounds]) {
+    await cp(join(clone, name), join(content, basename(name)));
+  }
+}
+
+const cafeSounds = ['daymusic', 'nightmusic', 'night_bg'].map(name => `Audio/${name}.ogg`);
+
 const packs = [
   { name: 'SuperTuxKart', commit: kartRevision, patterns: [...kartTracks, ...karts, ...kartMusic, ...kartSounds], collect: collectKarts },
   {
@@ -264,6 +315,20 @@ const packs = [
       '!*.import', '!*.gd', '!*.uid', '!*.tres', '!*.gdshader', '!*.gdshaderinc',
     ],
     root: '.',
+  },
+  {
+    // uses the version of Godot, because the archive of the authors cannot be pinned to a commit
+    name: 'Bistro',
+    url: 'https://github.com/Jamsers/Bistro-Demo-Tweaked',
+    commit: '6844fe7fc07be37b768d5fbc02c0602f2817b259',
+    patterns: [
+      '/LICENSE-ASSETS', '/ATTRIBUTION', '/MainScene.tscn', '/Scenes/Ground.tscn', '/Scenes/Section*/', '/Materials/', '/Textures/', '/Meshes/Ground.glb', '/Meshes/Section*/*.glb', '/Meshes/Bent_Quad.obj',
+      // leaves out the sounds that are not free for every use
+      ...cafeSounds.map(name => `/${name}`),
+      '!*.import', '!/Textures/Skies/',
+    ],
+    root: 'bistro',
+    fix: gatherCafe,
   },
 ];
 

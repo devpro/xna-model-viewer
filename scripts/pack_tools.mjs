@@ -42,7 +42,9 @@ function readGodotMaterial(text, addTexture) {
     occlusionTexture: isOn('ao_enabled') ? texture('ao_texture') : undefined,
     emissiveTexture,
     emissiveFactor: !isOn('emission_enabled') ? undefined : emissiveTexture ? [1, 1, 1] : color('emission', [0, 0, 0]).slice(0, 3),
-    alphaMode: number('transparency', 0) > 0 ? 'BLEND' : 'OPAQUE',
+    // cuts leaves and fences out of their image, because Godot numbers its cut modes after the one that mixes colors
+    alphaMode: ['OPAQUE', 'BLEND', 'MASK', 'MASK'][number('transparency', 0)] ?? 'BLEND',
+    alphaCutoff: [2, 3].includes(number('transparency', 0)) ? number('alpha_scissor_threshold', 0.5) : undefined,
     doubleSided: number('cull_mode', 0) === 2,
   };
 }
