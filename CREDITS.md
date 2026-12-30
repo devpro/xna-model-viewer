@@ -45,17 +45,6 @@ GDQuest third-person demo | [GDQuest](https://github.com/gdquest-demos/godot-4-3
 Pioneer                   | [Pioneer developers](https://github.com/pioneerspacesim/pioneer)                                                           | CC-BY-SA 3.0
 Veloren                   | [Veloren contributors](https://gitlab.com/veloren/veloren)                                                                 | GPL 3.0
 DOGWALK                   | [Blender Studio](https://studio.blender.org/projects/dogwalk/), [mirror](https://github.com/nikitalita/DOGWALK)            | CC-BY 4.0
-FlightGear                | [FlightGear](https://www.flightgear.org) contributors                                                                      | GPL 2.0
-Thrive                    | [Revolutionary Games Studio](https://github.com/Revolutionary-Games/Thrive) and contributors                               | CC-BY-SA 3.0
-Godot Truck Town          | [Godot Engine](https://github.com/godotengine/godot-demo-projects) contributors                                            | MIT
-Emergence                 | [Leafwing Studios](https://github.com/Leafwing-Studios/Emergence)                                                          | CC-BY-NC-SA 4.0, not for commercial use
-Speed Dreams              | [Speed Dreams](https://www.speed-dreams.net) developers and artists                                                        | Free Art License and GPL 2.0
-Liblast                   | [Liblast](https://codeberg.org/Liblast/Liblast) contributors                                                               | MIT and CC-BY-SA
-Warzone 2100              | [Warzone 2100 Project](https://github.com/Warzone2100/warzone2100) and Pumpkin Studios                                     | GPL 2.0
-MegaGlest                 | [MegaGlest](https://github.com/MegaGlest/megaglest-data) team and Glest authors                                            | CC-BY-SA 3.0
-Neverball                 | Robert Kooima and [Neverball](https://github.com/Neverball/neverball) contributors                                         | GPL 2.0
-LibreQuake                | [LibreQuake](https://github.com/MissLav/LibreQuake) contributors                                                           | BSD 3-Clause
-Xonotic                   | [Team Xonotic](https://xonotic.org)                                                                                        | GPL 3.0 or later
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

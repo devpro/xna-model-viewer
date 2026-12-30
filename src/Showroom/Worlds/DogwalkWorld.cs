@@ -13,6 +13,7 @@ public sealed class DogwalkWorld
 {
     private readonly string _root;
     private readonly World _world = new();
+    private readonly SharedMaterials _materials;
     private readonly Dictionary<string, string> _assets = [];
     private readonly Dictionary<string, ModelScene?> _models = [];
     private readonly Dictionary<string, JsonDocument?> _documents = [];
@@ -20,6 +21,7 @@ public sealed class DogwalkWorld
     private DogwalkWorld(string root)
     {
         _root = root;
+        _materials = new SharedMaterials(_world);
     }
 
     public static World Load(string root)
@@ -386,12 +388,11 @@ public sealed class DogwalkWorld
             AlphaCutoff = name.Contains("edge", StringComparison.OrdinalIgnoreCase) || name.Contains("snow_patch", StringComparison.OrdinalIgnoreCase) ? 0.25f : 0.45f,
             IsSingleSided = !isCutout && !isSoftBlend && material.IsSingleSided
         };
-        _world.Looks[tuned] = new Look
+        return _materials.Get(tuned, new Look
         {
             IsWater = isWater,
             Wind = isPlant ? 0.65f : 0,
             HasShadow = !isSoftBlend && !name.Contains("edge", StringComparison.OrdinalIgnoreCase) && !name.Contains("snow_patch", StringComparison.OrdinalIgnoreCase)
-        };
-        return tuned;
+        });
     }
 }
