@@ -484,9 +484,10 @@ public sealed class WorldRenderer : IDisposable
         p["Wind"].SetValue(look.Wind);
         var flow = look.Flow * _time;
         var placement = material.GetPlacement(MaterialMap.Base);
-        p["UvTurn"].SetValue(placement.Turn);
+        var (size, start) = look.GetPicture(_time);
+        p["UvTurn"].SetValue(placement.Turn * size);
         // stays between zero and one, because large numbers lose their last digits
-        p["UvMove"].SetValue(placement.Move + new Vector2(flow.X % 1, flow.Y % 1));
+        p["UvMove"].SetValue((placement.Move * size) + start + new Vector2(flow.X % 1, flow.Y % 1));
         p["BaseMap"].SetValue(GetTexture(material.BaseMap, _white));
         if (isShadow)
         {

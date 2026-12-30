@@ -38,6 +38,16 @@ public class RigidPartsTest
         ZeroDayWorld.GetArea(Vector3.Up, Matrix.CreateScale(0, 1, 3)).Should().Be(0);
     }
 
+    [Fact]
+    public void GetPicture_plays_the_pictures_of_an_image_row_after_row()
+    {
+        var fire = new Look { Pictures = 4, PictureRate = 10 };
+
+        fire.GetPicture(0.55f).Should().Be((0.25f, new Vector2(0.25f, 0.25f)));
+        fire.GetPicture(1.65f).Should().Be((0.25f, Vector2.Zero));
+        Look.Default.GetPicture(7).Should().Be((1f, Vector2.Zero));
+    }
+
     private static ModelPart CreatePart(int node)
     {
         ModelVertex[] vertices = [.. new[] { Vector3.Zero, Vector3.Right, Vector3.Up }.Select(position => new ModelVertex(position, Vector3.Backward, Color.White, Vector2.Zero))];

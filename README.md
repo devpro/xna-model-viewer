@@ -67,8 +67,8 @@ Any other folder of models that is put in `library` becomes a pack too.
 
 ## Showroom
 
-A second program shows what open-source games hold: fifteen scenes, with their music, their sounds and an idea of a game for each.
-It runs from the source, with the [.NET 10 SDK](https://dotnet.microsoft.com/download), Node.js, git and about 9 GB:
+A second program shows what open-source games hold: eighteen scenes, with their music, their sounds and an idea of a game for each.
+It runs from the source, with the [.NET 10 SDK](https://dotnet.microsoft.com/download), Node.js, git and about 10 GB:
 
 ```bash
 node scripts/download_showroom.mjs

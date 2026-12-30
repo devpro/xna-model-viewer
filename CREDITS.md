@@ -49,6 +49,8 @@ Bistro                    | Amazon Lumberyard, [Godot version](https://github.co
 Abandoned Spaceship       | [Jaanus Jaggo (Perfoon)](https://github.com/perfoon/Abandoned-Spaceship-Godot-Demo), ground images by Poly Haven                                        | CC-BY-NC 4.0, ground images CC0
 Intel Sponza              | [Frank Meinl and the team of the add-ons](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html), for Intel | CC-BY 4.0
 AMD Cauldron              | [Advanced Micro Devices](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media)                                                                    | MIT, some images CC0
+Abandoned Warehouse       | [denis_cliofas](https://skfb.ly/6ZXHP), tank by [TooManyDemons](https://skfb.ly/69ryU), glTF by AMD                                                     | CC-BY 4.0
+Bistro interior           | Amazon Lumberyard, glTF by AMD                                                                                                                          | CC-BY 4.0
 Zero-Day                  | [Mike Winkelmann (Beeple)](https://developer.nvidia.com/orca/beeple-zero-day), for the open content of NVIDIA                                           | CC-BY 4.0
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.

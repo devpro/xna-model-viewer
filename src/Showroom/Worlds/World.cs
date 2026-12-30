@@ -44,6 +44,25 @@ public sealed record Look
     public Vector2 Flow { get; init; }
 
     /// <summary>
+    /// Gets how many small pictures the image holds on each side, for one that plays them in turn, such as a fire.
+    /// </summary>
+    public int Pictures { get; init; } = 1;
+
+    /// <summary>
+    /// Gets how many of these pictures play in a second.
+    /// </summary>
+    public float PictureRate { get; init; }
+
+    /// <summary>
+    /// Gives how to read the image at a time: how much of it to show, and where that starts.
+    /// </summary>
+    public (float Size, Vector2 Start) GetPicture(float time)
+    {
+        var picture = (int)(time * PictureRate) % (Pictures * Pictures);
+        return (1f / Pictures, new Vector2(picture % Pictures, picture / Pictures) / Pictures);
+    }
+
+    /// <summary>
     /// Gets the color that shows where the image is clear, for the clothes of a team.
     /// </summary>
     public Vector3? Team { get; init; }

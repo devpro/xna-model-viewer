@@ -365,7 +365,7 @@ const packs = [
     name: 'AMD Cauldron',
     url: 'https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media',
     commit: 'de9ae2e9787a64e455d60996c35c043e1b8a537d',
-    patterns: ['/Brutalism/'],
+    patterns: ['/Brutalism/', '/AbandonedWarehouse/', '/BistroInterior/', '/Campfire/', '/FlipBookAnimationTextures/', '/Wood/'],
     root: '.',
     lfs: 'https://media.githubusercontent.com/media/GPUOpen-LibrariesAndSDKs/Cauldron-Media',
   },
