@@ -77,7 +77,9 @@ public sealed class ShowroomGame : Game
 
     private Hall Hall => HallList.All[_hall];
 
-    private IReadOnlyList<Shot> Shots => _options.Poses.Count > 0 ? _options.Poses : [.. Hall.Shots, .. _renderer?.World.Shots ?? []];
+    private IReadOnlyList<Shot> Shots => _options.Poses.Count > 0 ? _options.Poses
+        : _renderer?.World is { IsFilm: true } film ? [.. film.Shots, .. Hall.Shots]
+        : [.. Hall.Shots, .. _renderer?.World.Shots ?? []];
 
     protected override void Initialize()
     {

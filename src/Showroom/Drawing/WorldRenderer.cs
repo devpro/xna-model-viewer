@@ -72,7 +72,7 @@ public sealed class WorldRenderer : IDisposable
     private readonly Texture2D _grid;
     private readonly Texture2D _lamps;
     private readonly Texture2D _chance;
-    private readonly LampGrid _lampGrid;
+    private LampGrid _lampGrid;
     private readonly RenderTarget2D _shadowMap;
     private readonly Dictionary<ModelImage, Texture2D> _textures = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<object, (VertexBuffer Vertices, IndexBuffer Indices)> _shapes = new(ReferenceEqualityComparer.Instance);
@@ -101,12 +101,8 @@ public sealed class WorldRenderer : IDisposable
         _shadowMap = new RenderTarget2D(device, quality.ShadowSize * SunShadows.Count, quality.ShadowSize, false, SurfaceFormat.Single, DepthFormat.Depth24);
         _lampGrid = new LampGrid(_world.Lamps);
         _grid = new Texture2D(device, LampGrid.Size * LampGrid.LampsPerCell, LampGrid.Size, false, SurfaceFormat.Single);
-        _grid.SetData(_lampGrid.Cells);
-        _lamps = new Texture2D(device, 3, Math.Max(1, _world.Lamps.Count), false, SurfaceFormat.Vector4);
-        if (_world.Lamps.Count > 0)
-        {
-            _lamps.SetData<Vector4>([.. _world.Lamps.SelectMany(lamp => new[] { new Vector4(lamp.Place, lamp.Radius), new Vector4(lamp.Color, 0), new Vector4(lamp.Direction, lamp.Cone) })]);
-        }
+        _lamps = new Texture2D(device, 3, Math.Max(1, _lampGrid.Lamps.Count), false, SurfaceFormat.Vector4);
+        UploadLamps();
 
         var random = new Random(1);
         _chance = new Texture2D(device, 256, 256, false, SurfaceFormat.Single);
@@ -178,6 +174,12 @@ public sealed class WorldRenderer : IDisposable
     public void Update(float time)
     {
         _time = time;
+        if (_world.GetLamps is { } getLamps)
+        {
+            _lampGrid = new LampGrid(getLamps(time));
+            UploadLamps();
+        }
+
         Parallel.ForEach(_skinned, actor => actor.Move(time));
         if (_places.Length != _movings.Count)
         {
@@ -275,6 +277,15 @@ public sealed class WorldRenderer : IDisposable
 
     // keeps the color of a lamp in its halo, but not all its strength
     private static Vector3 Limit(Vector3 color) => color / MathF.Max(1, MathF.Max(color.X, MathF.Max(color.Y, color.Z)));
+
+    private void UploadLamps()
+    {
+        _grid.SetData(_lampGrid.Cells);
+        if (_lampGrid.Lamps.Count > 0)
+        {
+            _lamps.SetData<Vector4>([.. _lampGrid.Lamps.SelectMany(lamp => new[] { new Vector4(lamp.Place, lamp.Radius), new Vector4(lamp.Color, 0), new Vector4(lamp.Direction, lamp.Cone) })]);
+        }
+    }
 
     private Texture2D CreatePixel(Color color)
     {
@@ -452,7 +463,7 @@ public sealed class WorldRenderer : IDisposable
         p["GridCorner"].SetValue(_lampGrid.Corner);
         p["GridCell"].SetValue(_lampGrid.CellSize);
         p["GridSize"].SetValue((float)LampGrid.Size);
-        p["LampCount"].SetValue((float)_world.Lamps.Count);
+        p["LampCount"].SetValue((float)_lampGrid.Lamps.Count);
         p["SkyLight"].SetValue(_world.SkyLight);
     }
 

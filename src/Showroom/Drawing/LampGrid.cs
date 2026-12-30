@@ -28,16 +28,23 @@ public sealed class LampGrid
         CellSize = MathF.Max(max.X - min.X, max.Y - min.Y) / Size;
         Parallel.For(0, Size, z =>
         {
+            // uses one list for the whole row, because a scene whose lamps move makes the grid again for each picture
+            var chosen = new List<(int Index, float Light)>();
             for (var x = 0; x < Size; x++)
             {
                 var center = min + (new Vector2(x + 0.5f, z + 0.5f) * CellSize);
-                var chosen = Enumerable.Range(0, lamps.Count)
-                    .Select(i => (Index: i, Light: GetLight(lamps[i], center)))
-                    .Where(lamp => lamp.Light > 0)
-                    .OrderByDescending(lamp => lamp.Light)
-                    .Take(LampsPerCell)
-                    .ToList();
-                for (var i = 0; i < chosen.Count; i++)
+                chosen.Clear();
+                for (var i = 0; i < lamps.Count; i++)
+                {
+                    var light = GetLight(lamps[i], center);
+                    if (light > 0)
+                    {
+                        chosen.Add((i, light));
+                    }
+                }
+
+                chosen.Sort((a, b) => a.Light == b.Light ? a.Index.CompareTo(b.Index) : b.Light.CompareTo(a.Light));
+                for (var i = 0; i < Math.Min(chosen.Count, LampsPerCell); i++)
                 {
                     // starts at one, because zero means that there is no lamp
                     Cells[(((z * Size) + x) * LampsPerCell) + i] = chosen[i].Index + 1;

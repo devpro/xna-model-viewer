@@ -166,23 +166,7 @@ export async function downloadZippedModel(url, hash, folder) {
     }
   };
   const entries = await listZip(get, url);
-  const read = async name => {
-    const entry = entries.get(name);
-    if (!entry) {
-      throw new Error(`${url} does not hold ${name}`);
-    }
-
-    // takes a little more than the file, because the header before it has a size that only the header tells
-    const data = await get(entry.start, entry.start + 30 + 1024 + entry.packed);
-    const start = 30 + data.readUInt16LE(26) + data.readUInt16LE(28);
-    const packed = data.subarray(start, start + entry.packed);
-    const content = entry.method === 0 ? packed : await inflate(packed);
-    if (content.length !== entry.size || crc32(content) !== entry.crc) {
-      throw new Error(`${name} is damaged`);
-    }
-
-    return content;
-  };
+  const read = name => readZipped(get, entries, name, url);
 
   const root = [...entries.keys()].find(name => name.endsWith('.gltf'));
   const model = await read(root);
@@ -196,13 +180,7 @@ export async function downloadZippedModel(url, hash, folder) {
     for (let name = queue.shift(); name; name = queue.shift()) {
       const content = name === root ? model : await read(name);
       hashes.set(name, createHash('sha256').update(content).digest('hex'));
-      // stays in the folder, because each name is one that the archive lists and has no way up
-      if (name.startsWith('/') || name.split('/').includes('..')) {
-        throw new Error(`${name} is not a safe name`);
-      }
-
-      await mkdir(dirname(join(folder, name)), { recursive: true });
-      await writeFile(join(folder, name), content);
+      await writeZipped(folder, name, content);
     }
   }));
 
@@ -210,6 +188,47 @@ export async function downloadZippedModel(url, hash, folder) {
   if (found !== hash) {
     throw new Error(`${url} does not have the expected SHA256, but ${found}`);
   }
+}
+
+/**
+ * Downloads a whole zip archive, verifies its SHA256, and unpacks the files whose name is wanted.
+ */
+export async function downloadZip(url, hash, folder, isWanted) {
+  const data = await fetchVerified(url, hash);
+  const get = async (from, to) => data.subarray(from, to === undefined ? undefined : to + 1);
+  const entries = await listZip(get, url);
+  // skips the folders, whose names end with a slash
+  for (const name of [...entries.keys()].filter(name => !name.endsWith('/') && isWanted(name))) {
+    await writeZipped(folder, name, await readZipped(get, entries, name, url));
+  }
+}
+
+async function readZipped(get, entries, name, url) {
+  const entry = entries.get(name);
+  if (!entry) {
+    throw new Error(`${url} does not hold ${name}`);
+  }
+
+  // takes a little more than the file, because the header before it has a size that only the header tells
+  const data = await get(entry.start, entry.start + 30 + 1024 + entry.packed);
+  const start = 30 + data.readUInt16LE(26) + data.readUInt16LE(28);
+  const packed = data.subarray(start, start + entry.packed);
+  const content = entry.method === 0 ? packed : await inflate(packed);
+  if (content.length !== entry.size || crc32(content) !== entry.crc) {
+    throw new Error(`${name} is damaged`);
+  }
+
+  return content;
+}
+
+async function writeZipped(folder, name, content) {
+  // stays in the folder, because a name in an archive can have a way up
+  if (/^[/\\]|:/.test(name) || name.split(/[/\\]/).includes('..')) {
+    throw new Error(`${name} is not a safe name`);
+  }
+
+  await mkdir(dirname(join(folder, name)), { recursive: true });
+  await writeFile(join(folder, name), content);
 }
 
 // reads the table at the end of a zip archive

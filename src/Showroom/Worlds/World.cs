@@ -160,9 +160,19 @@ public sealed class World
     public List<Lamp> Lamps { get; } = [];
 
     /// <summary>
+    /// Gets or sets what gives the lamps at a time, always as many and in the same order, for a scene whose lamps move.
+    /// </summary>
+    public Func<float, IReadOnlyList<Lamp>>? GetLamps { get; set; }
+
+    /// <summary>
     /// Gets the views that only the scene knows, such as the one behind a kart. They come after the ones of the hall.
     /// </summary>
     public List<Shot> Shots { get; } = [];
+
+    /// <summary>
+    /// Gets or sets if the views of the scene come before the ones of the hall, for a film that has its own camera.
+    /// </summary>
+    public bool IsFilm { get; set; }
 
     public Dictionary<ModelMaterial, Look> Looks { get; } = new(ReferenceEqualityComparer.Instance);
 

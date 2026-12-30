@@ -5,7 +5,7 @@
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addGodotMaterials, downloadAll, downloadZippedModel, listFiles } from './pack_tools.mjs';
+import { addGodotMaterials, downloadAll, downloadZip, downloadZippedModel, listFiles } from './pack_tools.mjs';
 
 const showroom = join(dirname(dirname(fileURLToPath(import.meta.url))), 'showroom');
 
@@ -270,6 +270,11 @@ async function collectPalace(folder) {
   }
 }
 
+const zeroDayHash = 'a9d040fe9720ee88937778659205fd76bad4499431a37156aaeeba382f08d592';
+
+// leaves out the seventh measure with white lights only, because the one with colors holds the same machines
+const collectZeroDay = folder => downloadZip('https://developer.nvidia.com/downloads/beeple', zeroDayHash, folder, name => name !== 'MEASURE_SEVEN/MEASURE_SEVEN.fbx');
+
 const packs = [
   { name: 'SuperTuxKart', commit: kartRevision, patterns: [...kartTracks, ...karts, ...kartMusic, ...kartSounds], collect: collectKarts },
   {
@@ -356,7 +361,16 @@ const packs = [
     patterns: ['/LICENSE', '/README.md', '/Models/**/*.glb', '/Models/**/*.tscn', '/Scenes/**/*.tscn', '/Materials/**/*.png', '/Materials/**/*.jpg', '!/Materials/Effects/', '!*_disp_1k.png'],
     root: '.',
   },
+  {
+    name: 'AMD Cauldron',
+    url: 'https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media',
+    commit: 'de9ae2e9787a64e455d60996c35c043e1b8a537d',
+    patterns: ['/Brutalism/'],
+    root: '.',
+    lfs: 'https://media.githubusercontent.com/media/GPUOpen-LibrariesAndSDKs/Cauldron-Media',
+  },
   { name: 'Intel Sponza', patterns: Object.entries(palaceParts).flat(), collect: collectPalace },
+  { name: 'Zero-Day', patterns: [zeroDayHash], collect: collectZeroDay },
 ];
 
 // gets one pack when its name is given, to try a change without the others

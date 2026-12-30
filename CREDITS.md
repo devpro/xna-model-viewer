@@ -48,6 +48,8 @@ DOGWALK                   | [Blender Studio](https://studio.blender.org/projects
 Bistro                    | Amazon Lumberyard, [Godot version](https://github.com/Jamsers/Bistro-Demo-Tweaked) by Logan Preshaw and John James Gutib                                | CC-BY 4.0, music CC-BY 3.0
 Abandoned Spaceship       | [Jaanus Jaggo (Perfoon)](https://github.com/perfoon/Abandoned-Spaceship-Godot-Demo), ground images by Poly Haven                                        | CC-BY-NC 4.0, ground images CC0
 Intel Sponza              | [Frank Meinl and the team of the add-ons](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html), for Intel | CC-BY 4.0
+AMD Cauldron              | [Advanced Micro Devices](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media)                                                                    | MIT, some images CC0
+Zero-Day                  | [Mike Winkelmann (Beeple)](https://developer.nvidia.com/orca/beeple-zero-day), for the open content of NVIDIA                                           | CC-BY 4.0
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 
