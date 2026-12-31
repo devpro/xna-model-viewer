@@ -106,6 +106,20 @@ public sealed class PbrtReaderTest : IDisposable
         scene.Model.Parts[2].Material.Emissive.Should().Be(new Vector3(8, 4, 2));
     }
 
+    [Theory]
+    [InlineData(2500, 2.07f, 0.77f, 0.14f)]
+    [InlineData(6500, 1.04f, 0.99f, 0.97f)]
+    public void A_lamp_with_a_temperature_has_its_color_and_an_even_strength(int temperature, float red, float green, float blue)
+    {
+        var scene = Read($"""
+            WorldBegin
+            AreaLightSource "diffuse" "float scale" 10 "blackbody L" {temperature}
+            {Panel}
+            """);
+
+        Vector3.Distance(scene.Model.Parts.Single().Material.Emissive / 10, new Vector3(red, green, blue)).Should().BeLessThan(0.08f);
+    }
+
     [Fact]
     public void A_file_outside_of_the_pack_is_never_read()
     {

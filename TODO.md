@@ -3,16 +3,17 @@
 1. Draw the other extra layers of glTF, such as the light that a road sign sends back to where it comes from (retroreflection).
 2. Color the light of the sun behind the stained glass of The Cathedral: only the glass has colors, and the floor gets plain light.
 3. Look at The Reactor on the gaming PC, near the red robot: the flicker is fixed in `c734e04`, and only checked on the development PC.
+4. Soften the foot of a chair in the first view of The Pavilion at Night: its chrome reflects the candle too strongly.
+5. Look again at the wall cabinets of The Country Kitchen, which had small dark spots before the last change of the light.
 
 ## Next hall
 
-The showroom has 59 halls, and the last one is The White Coupe, from the scenes of PBRT.
+The showroom has 60 halls, and the last one is The White Coupe, from the scenes of PBRT.
 
 `PbrtReader` opens the scenes of [PBRT](https://github.com/mmp/pbrt-v4-scenes) and of [Benedikt Bitterli](https://benedikt-bitterli.me/resources/), and `LightSolver` computes their light.
 A new one takes a line in `HallList` with `RoomWorld.Load`. What is left there:
 
 - *Landscape* (Laubwerk, CC-BY 4.0) has 23,000 plants, which need a light for each kind of plant and not for each copy.
-- *The night of the Barcelona Pavilion* (CC-BY 2.0) is a second file of the same pack.
 - *Kroken* and *Watercolor* (Angelo Ferretti, CC-BY-ND) are left out, because their 3 GB of triangles have to be made lighter, and their license allows no change.
 - *Villa* and *Crown* are left out, because no license has been found for them.
 - The house, the lamp and the coffee maker of Benedikt Bitterli are left out, because they are only studio models.
@@ -21,7 +22,10 @@ A new scene from Blender takes one line in `blenderScenes` of `download_showroom
 What is left on <https://download.blender.org/demo/>:
 
 - *Archiviz* (CC0, an apartment) and *Ember Forest* (CC-BY, a burnt tree with sparks) convert well, but are simple.
-- The splash screens *3.4*, *3.6* (CC-BY, in a zip) and *5.0* (*Rampage Rally*, CC-BY-SA, a very heavy file) have not been tried.
+- The splash screen *3.4* is the best lead: see The robot factory below.
+- The splash screen *3.6* makes Blender 5.3.1 stop when it opens.
+  Its zip also has the rocket and the barn of the film *Pet Projects* as files of their own, and `rocket_interior.blend` opens.
+- The splash screen *5.0* (*Rampage Rally*, CC-BY-SA) is a very heavy file, and has not been tried.
 - *Flat Archiviz* (CC-BY) is a second modern flat, close to The White Loft.
 - *Loft* is left out, because no license has been found for it.
 - The splash screens *4.2*, *4.3*, *5.1*, *5.2* and *5.3* are left out, because their strokes and their fur are made by Blender, and glTF does not have them.
@@ -33,6 +37,21 @@ Without Blender, the easiest next hall is another people of 0 A.D., such as the 
 
 - A town derives from `AncientBuilder`, and `StonesWorld` is the latest example.
 - A change of `ancientActors` alone does not download the pack again: a ground or a sound has to change too, or `showroom/0 AD/.version` has to be deleted.
+
+### The robot factory
+
+The splash screen *3.4* is a scene of the film *Charge*, by Blender Studio: a factory with its hero, a robot, 35 million triangles and about 70 lamps.
+Blender Studio says that its content is generally CC-BY, but no page has been found with the license of this file, nor of *3.6*.
+
+- The zip (1.5 GB, SHA256 `24935766c9938686c092c094ffb8e0465955bfd7a05876113969d4776285029d`) has `Blender-3.4.blend`, which needs all the other files at their place.
+  `collectBlend` only keeps the first `.blend` file of a zip, so it has to change.
+- The export needs the full path of each image of a linked file: `bpy.path.abspath(image.filepath, library=image.library)`.
+- The shapes and the images are written in about 5 minutes (1.2 GB), then the export stops on 19 materials that use images in tiles (UDIM).
+- The paint and the rust of 83 surfaces are made by nodes, and the export only keeps their image of scratches.
+  Each one has to be baked on a square: 2 m wide for the machines, whose patterns are placed in meters, and the whole image for the clothes.
+  The machines then need coordinates in meters too. The images replace the nodes, which also removes the 19 materials that stop the export.
+- One Blender at a time, with about 8 threads: three of them took 18 GB of memory, and baked 28 surfaces in 5 minutes.
+  Smaller images or fewer passes would help, because the same work runs on each computer that downloads the hall.
 
 ## High-quality scenes to explore
 

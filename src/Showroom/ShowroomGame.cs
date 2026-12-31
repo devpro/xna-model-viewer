@@ -15,7 +15,7 @@ namespace Showroom;
 public sealed class ShowroomGame : Game
 {
     private const float DesignHeight = 1080;
-    private const string WaitForLight = "The light of this hall is being computed. It takes a minute or two, and only the first time.";
+    private const string WaitForLight = "The light of this hall is being computed. It takes a few minutes, and only the first time.";
     private const float PanelWidth = 470;
     private const float PanelMargin = 28;
     private const float FastWalk = 4;

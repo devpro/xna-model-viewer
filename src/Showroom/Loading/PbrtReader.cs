@@ -663,10 +663,28 @@ public sealed class PbrtReader
             float[] numbers = [.. GetNumbers(name)];
             return numbers.Length switch
             {
+                1 when Items[name].Type == "blackbody" => GetHeatColor(numbers[0]),
                 1 => new Vector3(numbers[0]),
                 3 => new Vector3(numbers[0], numbers[1], numbers[2]),
                 _ => fallback
             };
+        }
+
+        // gives the color of a hot body, from the curves of Kim and others, with the same strength at each temperature as PBRT does
+        private static Vector3 GetHeatColor(float kelvin)
+        {
+            var heat = 1000 / Math.Clamp(kelvin, 1667, 25000);
+            var x = heat > 0.25f
+                ? (((((-0.2661239f * heat) - 0.2343589f) * heat) + 0.8776956f) * heat) + 0.179910f
+                : (((((-3.0258469f * heat) + 2.1070379f) * heat) + 0.2226347f) * heat) + 0.240390f;
+            var y = heat switch
+            {
+                > 0.45f => (((((-1.1063814f * x) - 1.3481102f) * x) + 2.1855583f) * x) - 0.2021968f,
+                > 0.25f => (((((-0.9549476f * x) - 1.3741859f) * x) + 2.0913702f) * x) - 0.1674887f,
+                _ => (((((3.0817580f * x) - 5.8733867f) * x) + 3.7511300f) * x) - 0.3700148f
+            };
+            var (across, depth) = (x / y, (1 - x - y) / y);
+            return Vector3.Max(Vector3.Zero, new Vector3((3.2406f * across) - 1.5372f - (0.4986f * depth), (-0.9689f * across) + 1.8758f + (0.0415f * depth), (0.0557f * across) - 0.2040f + (1.0570f * depth)));
         }
     }
 }
