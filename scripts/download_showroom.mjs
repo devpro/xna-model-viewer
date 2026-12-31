@@ -134,12 +134,20 @@ const ancientActors = [
   ...['camel', 'crocodile', 'hippopotamus', 'donkey', 'cow', 'sanga_cattle', 'gazelle', 'giraffe_adult'].map(name => `fauna/${name}`),
   ...['palm_date_new', 'palm_date_new_2', 'palm_date_new_3', 'palm_date_new_4', 'palm_date_new_fruit', 'palm_doum', 'palm_senegal_date', 'acacia', 'tamarix', 'fig'].map(name => `flora/trees/${name}`),
   ...['papyrus', 'cattails', 'reeds_giant', 'reeds_pond_lush_a', 'water_lillies', 'bush_desert_a', 'bush_desert_dry_a', 'plant_desert_a', 'grass_field_lush_tall'].map(name => `props/flora/${name}`),
-  ...['kushites/statue_ram', 'kushites/statue_lion'].map(name => `props/structures/${name}`),
+  ...['kushites/statue_ram', 'kushites/statue_lion', 'han/temple_lantern', 'han/temple_cauldron'].map(name => `props/structures/${name}`),
+  ...['wonder', 'imperial_court', 'imperial_ministry', 'pagoda', 'temple', 'shrine', 'civil_centre', 'academy', 'market', 'house', 'barracks', 'forge', 'storehouse', 'farmstead',
+    'dock', 'tower_great', 'wall_long', 'wall_gate', 'wall_tower', 'misc_bixie', 'merchant_ship', 'fishing_ship', 'towership', 'corral'].map(name => `structures/han/${name}`),
+  ...['citizen_female', 'citizen_male', 'female_citizen', 'healer', 'minister', 'trader', 'infantry_halberdman_e', 'infantry_crossbowman_e', 'infantry_swordsman_e',
+    'hero_infantry_liu_bang'].map(name => `units/han/${name}`),
+  ...['tiger', 'deer', 'pig1', 'piglet', 'rabbit1', 'horse_bay_01'].map(name => `fauna/${name}`),
+  ...['bamboo', 'bamboo_02', 'bamboo_single', 'cherryblossom', 'cherry_small', 'maple_autumn', 'willow_a', 'pine', 'pine_black', 'oak_hungarian'].map(name => `flora/trees/${name}`),
+  ...['pond_lillies_large', 'ferns', 'bush_tempe_me_lush', 'bush_tempe_sm_lush', 'flower_bright', 'reeds_pond_lush_b', 'grass_field_flowering_tall'].map(name => `props/flora/${name}`),
   ...['obelisk', 'obelisk_b', 'statues_ptol', 'amphorae', 'block_sandstone', 'blocks_sandstone_pile_a', 'produce_bins', 'well_1_c'].map(name => `props/special/eyecandy/${name}`),
 ].map(name => `${name}.xml`);
 const ancientGrounds = ['italy/paving_rome', 'italy/paving_pompeii', 'medit_grass_wild_2', 'medit_city_pavement', 'medit_dirt_e', 'sahara/sand_02', 'sahara/farmland_01',
-  'desert_city_tile_plaza'];
-const ancientSounds = ['music/Along_the_Nile', 'music/Valley_of_the_Nile', 'music/Ammon-Ra', 'ambient/building/amb_port_20', 'ambient/dayscape/day_tropical_10', 'music/Juno_Protect_You', 'music/Roman_Ingenuity', 'music/Mediterranean_Waves', 'ambient/dayscape/day_temperate_gen_01', 'ambient/building/amb_trade_20',
+  'desert_city_tile_plaza', 'temperate/grass_02', 'temperate/paving_002', 'temperate/paving_003'];
+const ancientSounds = ['music/Eastern_Dreams', 'music/Sunrise',
+  'music/Along_the_Nile', 'music/Valley_of_the_Nile', 'music/Ammon-Ra', 'ambient/building/amb_port_20', 'ambient/dayscape/day_tropical_10', 'music/Juno_Protect_You', 'music/Roman_Ingenuity', 'music/Mediterranean_Waves', 'ambient/dayscape/day_temperate_gen_01', 'ambient/building/amb_trade_20',
   'actor/human/movement/Footsteps/Footstep_Rock_Walking'].map(name => `${name}.ogg`);
 
 // follows the description of each building and person, down to the images and the moves

@@ -227,6 +227,20 @@ public static class HallList
              new(new Vector3(-60, 5, 126), new Vector3(20, 2, 150), new Vector3(5, 0, 0)),
              new(new Vector3(39, 3.4f, 36), new Vector3(60, 2.5f, 20), new Vector3(3, 0.2f, 0)),
              new(new Vector3(0, 5, -52), new Vector3(0, 8, -90), new Vector3(0, 0.6f, -1.5f)),
-             new(new Vector3(170, 22, 110), new Vector3(60, 4, 30), new Vector3(-6, -0.5f, 0))])
+             new(new Vector3(170, 22, 110), new Vector3(60, 4, 30), new Vector3(-6, -0.5f, 0))]),
+        new Hall("The Valley of the Han", "0 A.D.", "0 AD",
+            "A walled town in the mist, with an avenue of lanterns and cherry trees, terraces of rice, and a pagoda on its island.",
+            "The Seven Lanterns", "Follow the lights through the valley at dawn, and help each house before the festival begins.",
+            "Wildfire Games, wildfiregames.com", "CC-BY-SA 3.0",
+            [new("Eastern Dreams", "audio/music/Eastern_Dreams.ogg", true), new("Sunrise", "audio/music/Sunrise.ogg", true), new("Birds of the day", "audio/ambient/dayscape/day_temperate_gen_01.ogg"),
+             new("Market", "audio/ambient/building/amb_trade_20.ogg")],
+            "art/meshes", HanWorld.Load,
+            [new(new Vector3(0, 34, 160), new Vector3(0, 6, 0), new Vector3(0, -5, -14)),
+             new(new Vector3(3.6f, 4.5f, 94), new Vector3(0, 8, -60), new Vector3(-0.6f, 0.2f, -5)),
+             new(new Vector3(0, 7, -10), new Vector3(0, 9, -72), new Vector3(0, 0.8f, -2)),
+             new(new Vector3(107, 6, -8), new Vector3(186, 10, 5), new Vector3(2, 0.6f, 0.5f)),
+             new(new Vector3(-122, 14, 72), new Vector3(-200, 6, -20), new Vector3(-2, 0.4f, -6)),
+             new(new Vector3(-20, 3, 36), new Vector3(60, 6, 20), new Vector3(5, 0.2f, 0)),
+             new(new Vector3(120, 62, 110), new Vector3(-40, 0, -60), new Vector3(-7, -2, 2))])
     ];
 }
