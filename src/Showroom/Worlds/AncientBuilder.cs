@@ -67,6 +67,76 @@ public abstract class AncientBuilder
         }
     }
 
+    /// <summary>
+    /// Lays a square of ground. The parts that are not wanted go under the land, so that a street follows the hills.
+    /// </summary>
+    protected void Lay(string ground, Vector2 center, float size, int steps, float tile, Func<float, float, bool> isWanted, float roughness = 0.85f)
+    {
+        World.Props.Add(new Prop(Shapes.Ground(ground, center, size, steps, tile, (x, z) => GetHeight(x, z) + (isWanted(x, z) ? 0.12f : -1.5f), GetGrey, GetGround(ground, roughness)),
+            Matrix.Identity));
+    }
+
+    protected void AddSea(Vector2 center, float size, float height, Vector3 color)
+    {
+        var water = new ModelMaterial("sea") { Color = color, Opacity = 0.86f, AlphaMode = AlphaMode.Blend };
+        World.Looks[water] = new Look { IsWater = true, HasShadow = false };
+        World.Props.Add(new Prop(Shapes.Ground("sea", center, size, 8, 10, (_, _) => height, (_, _) => Color.White, water), Matrix.Identity));
+    }
+
+    protected static Color GetGrey(float x, float z)
+    {
+        var tone = 0.76f + (0.24f * Shapes.Noise(x * 0.06f, z * 0.06f));
+        return new Color(tone, tone, tone);
+    }
+
+    /// <summary>
+    /// Grows trees and low plants in a circle, and keeps them out of the buildings.
+    /// </summary>
+    protected void Grow(int count, Vector2 center, float least, float most, string[] trees, string[] plants, Func<float, float, bool> isFree)
+    {
+        var tall = World.Props.Where(prop => prop.Model.Bounds.Max.Y - prop.Model.Bounds.Min.Y > 5).Select(prop => new Vector2(prop.Place.M41, prop.Place.M43)).Distinct().ToList();
+        for (var i = 0; i < count; i++)
+        {
+            var angle = Random.NextSingle() * MathHelper.TwoPi;
+            var far = MathHelper.Lerp(least, most, MathF.Sqrt(Random.NextSingle()));
+            var place = center + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * far);
+            var isTree = i % 3 == 0;
+            if (!isFree(place.X, place.Y) || tall.Exists(other => Vector2.Distance(other, place) < (isTree ? 13 : 8)))
+            {
+                continue;
+            }
+
+            var names = isTree ? trees : plants;
+            Place($"{names[Random.Next(names.Length)]}.xml", place.X, place.Y, Random.Next(360));
+        }
+    }
+
+    /// <summary>
+    /// Makes people walk up and down a street, one after the other, at the height of the land.
+    /// </summary>
+    protected void AddWalkers(int count, string[] names, Vector2 center, float half, float degrees, float width, float speed = 1.45f)
+    {
+        var turn = Matrix.CreateRotationY(MathHelper.ToRadians(degrees)) * Matrix.CreateTranslation(center.X, 0, center.Y);
+        for (var i = 0; i < count; i++)
+        {
+            var start = i * half * 4 / count;
+            var radius = width * (0.4f + (0.6f * (i * 5 % 7) / 6f));
+            AddActor($"{names[i % names.Length]}.xml", "Walk", time => Settle(NileWorld.GetPath(start + (time * speed), half, radius) * turn));
+        }
+    }
+
+    protected void AddStanding(string name, float x, float z, float degrees, string clip = "Idle", float walk = 0)
+    {
+        var turn = MathHelper.ToRadians(degrees);
+        AddActor($"{name}.xml", clip, time => Settle((walk > 0 ? MeadowWorld.GetWalk(turn + (time * 0.7f / walk), walk) : Matrix.CreateRotationY(turn)) * Matrix.CreateTranslation(x, 0, z)));
+    }
+
+    private Matrix Settle(Matrix place)
+    {
+        place.M42 = GetHeight(place.M41, place.M43) + 0.12f;
+        return place;
+    }
+
     protected void AddActor(string actor, string clip, Func<float, Matrix> getPlace, bool isTurned = false)
     {
         if (ReadActor(actor) is not { } look || GetModel(look) is not { } model)

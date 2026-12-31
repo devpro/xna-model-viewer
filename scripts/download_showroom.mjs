@@ -151,12 +151,50 @@ const ancientActors = [
   ...['bush_tempe_la_lush', 'grass_soft_dry_large_tall', 'grass_soft_dry_small_tall', 'grass_field_dry_tall'].map(name => `props/flora/${name}`),
   ...['stone_desert_boulder', 'stone_desert_med'].map(name => `geology/${name}`),
   ...['obelisk', 'obelisk_b', 'statues_ptol', 'amphorae', 'block_sandstone', 'blocks_sandstone_pile_a', 'produce_bins', 'well_1_c'].map(name => `props/special/eyecandy/${name}`),
+  ...['big_stupa', 'palace', 'temple', 'civil_centre', 'fortress', 'house', 'market', 'barracks', 'blacksmith', 'stable_elephant', 'farmstead', 'storehouse', 'dock', 'misc_structure_01',
+    'wall_gate', 'wall_long', 'wall_tower', 'tower_double', 'merchant_ship', 'fishing_ship'].map(name => `structures/mauryas/${name}`),
+  ...['citizen_female', 'citizen_male', 'female_citizen', 'healer', 'trader', 'infantry_archer_e', 'infantry_spearman_e', 'infantry_swordsman_e', 'infantry_maceman_c',
+    'hero_infantry_archer_ashoka', 'support_elephant', 'elephantry_archer_e_m'].map(name => `units/mauryas/${name}`),
+  ...['temple', 'erechtheion', 'propylaea', 'temple_athena_nike', 'cult_statue_athena', 'prytaneion', 'stoa_painted', 'theater', 'gymnasium', 'civil_centre', 'fortress', 'barracks', 'dock', 'trireme',
+    'fishing_boat', 'wall_long', 'wall_tower'].map(name => `structures/athenians/${name}`),
+  ...['house', 'market', 'blacksmith', 'storehouse', 'farmstead', 'temple_epic', 'shrine_01', 'shrine_02', 'cult_statue_poseidon', 'cult_statue_discobolus', 'merchant'].map(name => `structures/hellenes/${name}`),
+  ...['macedonians/library', 'spartans/stoa', 'seleucids/wonder', 'macedonians/wonder'].map(name => `structures/${name}`),
+  ...['citizen_female', 'citizen_male', 'female_citizen', 'healer', 'trader', 'infantry_spearman_e', 'infantry_swordsman_c', 'hero_healer_hippocrates', 'hero_infantry_spearman_pericles']
+    .map(name => `units/athenians/${name}`),
+  ...['wonder', 'super_dock', 'temple_big', 'temple', 'palace', 'government_centre', 'civil_centre', 'apartment', 'house', 'market', 'market_old', 'cenotaph', 'tophet', 'barracks', 'fortress', 'dock',
+    'embassy_celtic', 'embassy_iberian', 'embassy_italic', 'stable_elephant', 'blacksmith', 'storehouse', 'farmstead', 'wall_gate', 'wall_long', 'wall_tower', 'merchant_ship', 'quinquereme', 'trireme',
+    'bireme'].map(name => `structures/carthaginians/${name}`),
+  ...['citizen_female', 'citizen_male', 'female_citizen', 'healer', 'trader', 'infantry_spearman_e', 'infantry_archer_e', 'hero_infantry_swordsman_hannibal', 'elephantry_c_m'].map(name => `units/carthaginians/${name}`),
+  ...['uffington_horse', 'crannog', 'civic_centre', 'house', 'temple', 'wonder', 'barracks', 'blacksmith', 'farmstead', 'storehouse', 'market', 'kennel', 'plot_corral', 'scout_tower', 'fortress', 'special',
+    'wall_gate', 'wall_long', 'wall_tower'].map(name => `structures/britons/${name}`),
+  ...['civic_centre', 'house', 'wonder', 'cult_statue', 'market', 'temple', 'theater', 'storehouse', 'farmstead', 'blacksmith'].map(name => `structures/gauls/${name}`),
+  ...['homestead', 'house', 'hut', 'longhouse', 'tavern', 'temple', 'stone_monument', 'small_stone_monument', 'rowboat', 'skiff', 'fishing_boat', 'dock', 'special'].map(name => `structures/celts/${name}`),
+  ...['great_hall', 'house', 'wagon', 'cult_statue'].map(name => `structures/germans/${name}`),
+  ...['citizen_female', 'citizen_male', 'infantry_spearman_e', 'infantry_swordsman_c', 'hero_infantry_swordsman_boudicca', 'wolfhound'].map(name => `units/britons/${name}`),
+  ...['infantry_swordsman_e', 'infantry_spearman_e', 'infantry_carnyx_c', 'hero_infantry_swordsman_vercingetorix'].map(name => `units/gauls/${name}`),
+  ...['elephant_asian', 'elephant', 'zebu', 'horse_white', 'horse_celtic', 'pony', 'wolf', 'fox_red', 'crow', 'crow_circle', 'seagull', 'seagull_circle', 'hawk', 'sheep2', 'sheep3', 'boar', 'deer1', 'deer2', 'rooster']
+    .map(name => `fauna/${name}`),
+  ...['banyan', 'teak', 'banana', 'palm_areca', 'palm_tropical', 'palm_tropical_tall', 'palm_palmyra', 'mangrove', 'strangler', 'carob', 'cypress_mediterranean_windswept', 'palm_cretan_date',
+    'palm_medit_fan_palm', 'pine_maritime_short', 'cedar_atlas', 'oak_new', 'oak_large', 'oak_old', 'oak_holly', 'european_beech', 'euro_birch_tree', 'elm', 'apple', 'apple_bloom', 'fir_tree',
+    'orchard_tree', 'pine_w'].map(name => `flora/trees/${name}`),
+  ...['bush_tropic_a', 'bush_tropic_b', 'plant_tropic_a', 'plant_tropic_large', 'shrub_fanpalm', 'shrub_tropic_palm', 'shrub_tropic_plant_a', 'shrub_tropic_plant_b', 'shrub_tropic_plant_flower',
+    'grass_tropic_field_tall', 'grass_tropical', 'bush_medit_underbrush', 'bush_medit_la_lush', 'grass_medit_flowering_tall', 'cypress_potted_a', 'bush_highlands', 'grass_soft_large_tall',
+    'grass_soft_small_tall', 'grass_field_bloom_short', 'temperate_forest_floor_grass', 'foliagebush', 'plant_medit_artichoke'].map(name => `props/flora/${name}`),
+  ...['stone_granite_boulder', 'stone_granite_large', 'stone_granite_med', 'stone_granite_greek_boulder', 'stone_granite_greek_large', 'stone_granite_greek_med', 'highland1_moss', 'highland2_moss']
+    .map(name => `geology/${name}`),
+  ...['standing_stones', 'campfire', 'hay_cart', 'hay_large', 'handcart_1', 'barrel_a', 'basket_celt_a', 'statue_aphrodite_huge', 'statue_aphrodite_small', 'statue_discobolus', 'statue_poseidon',
+    'column_doric', 'column_doric_fallen', 'vase_hele_a', 'crate_pile', 'crate_a', 'box_pile', 'awning_wood_large', 'awning_wood_small', 'unyoked_chariot_celt', 'woodcord', 'well_1_a', 'table1_long',
+    'fence_stone_medit', 'greek_temple_unfinished'].map(name => `props/special/eyecandy/${name}`),
 ].map(name => `${name}.xml`);
 const ancientGrounds = ['italy/paving_rome', 'italy/paving_pompeii', 'medit_grass_wild_2', 'medit_city_pavement', 'medit_dirt_e', 'sahara/sand_02', 'sahara/farmland_01',
   'desert_city_tile_plaza', 'temperate/grass_02', 'temperate/paving_002', 'temperate/paving_003',
-  'desert_dirt_persia_1', 'desert_city_tile_pers', 'sahara/paving_stones_01', 'aegean_anatolia/paving_02'];
+  'desert_dirt_persia_1', 'desert_city_tile_pers', 'sahara/paving_stones_01', 'aegean_anatolia/paving_02',
+  'india/grass_02', 'india/forestfloor_001', 'india/paving_01', 'india/dirt_01', 'aegean_anatolia/rocks_plants_01', 'aegean_anatolia/paving_01', 'aegean_anatolia/paving_03', 'medit_cliff_greek',
+  'medit_sand', 'temperate/grass_04', 'temperate/grass_dirt_01', 'temperate/forestfloor_003', 'temperate/mud_01'];
 const ancientSounds = ['music/Eastern_Dreams', 'music/Sunrise', 'music/Land_Between_Rivers', 'music/Cradle_of_Civilization', 'music/Sands_of_Time',
   'music/Along_the_Nile', 'music/Valley_of_the_Nile', 'music/Ammon-Ra', 'ambient/building/amb_port_20', 'ambient/dayscape/day_tropical_10', 'music/Juno_Protect_You', 'music/Roman_Ingenuity', 'music/Mediterranean_Waves', 'ambient/dayscape/day_temperate_gen_01', 'ambient/building/amb_trade_20',
+  'music/Beyond_The_Indus', 'music/Karmic_Confluence', 'music/In_the_Shadow_of_Olympus', 'music/Elysian_Fields', 'music/The_Hellespont', 'music/Peaks_of_Atlas', 'music/Land_between_the_two_Seas',
+  'music/Mirage', 'music/Highland_Mist', 'music/Celtica', 'music/Tavern_in_the_Mist', 'ambient/dayscape/day_temperate_gen_02',
   'actor/human/movement/Footsteps/Footstep_Rock_Walking'].map(name => `${name}.ogg`);
 
 // follows the description of each building and person, down to the images and the moves

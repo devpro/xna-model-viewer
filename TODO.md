@@ -7,7 +7,7 @@
 
 ## Next hall
 
-The showroom has 38 halls, and the last one is The Branch, from *Tree Creature*.
+The showroom has 42 halls, and the last one is The Stones in the Mist, from *0 A.D.*.
 A new scene from Blender takes one line in `blenderScenes` of `download_showroom.mjs`, and a world that gives back what the conversion loses, such as a changed color or a mask.
 What is left on <https://download.blender.org/demo/>:
 
@@ -20,9 +20,9 @@ What is left on <https://download.blender.org/demo/>:
 - *Tiger* is left out, because its fur is made of hairs, which glTF does not have.
 - *Mr. Elephant* is left out, because its license allows no change.
 
-Without Blender, the easiest next hall is another people of 0 A.D., such as the Mauryas:
+Without Blender, the easiest next hall is another people of 0 A.D., such as the Iberians:
 
-- A town derives from `AncientBuilder`, and `PersiaWorld` is the latest example.
+- A town derives from `AncientBuilder`, and `StonesWorld` is the latest example.
 - A change of `ancientActors` alone does not download the pack again: a ground or a sound has to change too, or `showroom/0 AD/.version` has to be deleted.
 
 ## High-quality scenes to explore
@@ -47,8 +47,8 @@ Open projects with high-craft 3D models and scenery, beyond the packs in `script
   Full film archives for *Spring* (stone spirits and alpine valley) and *Sprite Fright* (dark enchanted woods) are CC-BY 4.0 through a Blender Studio subscription.
 
 - **[0 A.D. full repository](https://gitea.wildfiregames.com/0ad/0ad)** (Collada; CC-BY-SA 3.0)
-  The showroom has the Romans, the Ptolemies with the Kushites, the Han and the Persians.
-  What is left: Mauryas, Athenians, Spartans, Macedonians, Seleucids, Carthaginians, Iberians, Gauls, Britons and Germans.
+  The showroom has the Romans, the Ptolemies with the Kushites, the Han, the Persians, the Mauryas, the Athenians, the Carthaginians, and the Britons with the Gauls.
+  What is left: Iberians, and most of the buildings of the Spartans, Macedonians, Seleucids and Germans.
 
 ### Science fiction and cyberpunk
 
