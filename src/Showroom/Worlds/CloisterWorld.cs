@@ -76,8 +76,10 @@ public static class CloisterWorld
                 "glass far" => materials.Get(material with { Color = new Vector3(0.02f, 0.025f, 0.03f), Metallic = 0, Roughness = 0.06f }, Look.Default),
                 "bush" or "pen" => materials.Get(material with
                 {
-                    BaseMap = images.GetMasked(Path.Combine(root, "LeafSet019_1K_Color.jpg"), Path.Combine(root, "leaf_opacity.jpg")), AlphaMode = AlphaMode.Cutout,
-                    AlphaCutoff = 0.4f, Roughness = 0.5f
+                    BaseMap = images.GetMasked(Path.Combine(root, "LeafSet019_1K_Color.jpg"), Path.Combine(root, "leaf_opacity.jpg")),
+                    AlphaMode = AlphaMode.Cutout,
+                    AlphaCutoff = 0.4f,
+                    Roughness = 0.5f
                 }, new Look { Wind = material.Name == "bush" ? 0.04f : 0 }),
                 "grass blade" => materials.Get(material with { Color = new Vector3(0.1f, 0.2f, 0.03f) * shade, Roughness = 0.5f }, new Look { Wind = 0.03f }),
                 _ => materials.Get(material, Look.Default)

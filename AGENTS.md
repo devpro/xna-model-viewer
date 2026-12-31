@@ -39,7 +39,7 @@ Path                            | Role
   This holds for a workflow, a pipeline, a script and a Dockerfile, for every tool that no package manager of the runner or the image provides.
   An action outside the catalog becomes such an explicit download.
 - **The tooling is bash and Node.js only.**
-  A helper or a script is never written in Python.
+  Python is only accepted when it is the very best practice or the only way, such as the orders that Blender takes.
 
 ## Writing style
 
