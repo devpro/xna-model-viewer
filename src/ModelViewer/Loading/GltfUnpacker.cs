@@ -7,12 +7,16 @@ namespace ModelViewer.Loading;
 
 /// <summary>
 /// Unpacks a glTF file that Draco or meshoptimizer made smaller, because Assimp refuses such a file.
-/// Writes small whole numbers as plain ones too, because Assimp reads them as if they were plain.
+/// Writes small whole numbers as plain ones too, because Assimp reads them as if they were plain,
+/// and takes away the coordinates below zero that Blender gives to an image on a surface that has none, because Assimp refuses them.
 /// </summary>
 public static class GltfUnpacker
 {
     private const string DracoExtension = "KHR_draco_mesh_compression";
     private const string SmallNumbersExtension = "KHR_mesh_quantization";
+
+    // finds the number with or without a space before it
+    private static readonly string[] s_falseCoordinates = ["\"texCoord\":-", "\"texCoord\": -"];
 
     private const uint GlbMark = 0x46546C67;
     private const uint JsonChunk = 0x4E4F534A;
@@ -25,11 +29,11 @@ public static class GltfUnpacker
     private const long MostPlainBytes = 1 << 28;
 
     /// <summary>
-    /// Writes the same model as a .glb file without packed data, or gives nothing when the file has none.
+    /// Writes the same model as a .glb file that Assimp can read, or gives nothing when the file is already one.
     /// </summary>
     public static byte[]? Unpack(string path)
     {
-        if (GltfFile.Open(path, [DracoExtension, SmallNumbersExtension, .. GltfFile.MeshoptExtensions]) is not { } file)
+        if (GltfFile.Open(path, [DracoExtension, SmallNumbersExtension, .. GltfFile.MeshoptExtensions, .. s_falseCoordinates]) is not { } file)
         {
             return null;
         }
@@ -68,6 +72,7 @@ public static class GltfUnpacker
         }
 
         WidenNumbers(root, binary);
+        RemoveFalseCoordinates(root["materials"]);
         RemoveName(root, "extensionsUsed");
         RemoveName(root, "extensionsRequired");
         root["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = binary.Length });
@@ -299,6 +304,29 @@ public static class GltfUnpacker
         var accessors = root["accessors"]!.AsArray();
         accessors.Add(accessor);
         return accessors.Count - 1;
+    }
+
+    private static void RemoveFalseCoordinates(JsonNode? node)
+    {
+        if (node is JsonObject item)
+        {
+            if (item["texCoord"] is JsonValue set && set.TryGetValue<int>(out var number) && number < 0)
+            {
+                item.Remove("texCoord");
+            }
+
+            foreach (var (_, value) in item)
+            {
+                RemoveFalseCoordinates(value);
+            }
+        }
+        else if (node is JsonArray list)
+        {
+            foreach (var value in list)
+            {
+                RemoveFalseCoordinates(value);
+            }
+        }
     }
 
     private static void RemoveName(JsonObject root, string list)

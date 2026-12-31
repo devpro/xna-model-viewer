@@ -45,6 +45,18 @@ public sealed class ModelMaterialTest : IDisposable
     }
 
     [Theory]
+    [InlineData("\"baseColorTexture\": { \"index\": 0, \"texCoord\": -1 }")]
+    [InlineData("\"baseColorTexture\": {\"index\":0,\"texCoord\":-1}")]
+    public void Load_ReadsAnImageWithoutCoordinates(string image)
+    {
+        _folder.Write("color.png");
+
+        var material = LoadGltf($"\"pbrMetallicRoughness\": {{ {image} }}");
+
+        material.BaseMap!.Name.Should().EndWith("color.png", "Blender writes -1 for a surface that has no coordinates");
+    }
+
+    [Theory]
     [InlineData("\"alphaMode\": \"MASK\", \"alphaCutoff\": 0.25", AlphaMode.Cutout, 0.25f)]
     [InlineData("\"alphaMode\": \"BLEND\"", AlphaMode.Blend, 0.5f)]
     [InlineData("\"name\": \"plain\"", AlphaMode.Opaque, 0.5f)]
