@@ -33,7 +33,9 @@ public static class PalaceWorld
     {
         var world = LoadPalace(root, out _);
         world.Lamps.Clear();
-        AddCandles(world, Path.Combine(root, "pkg_d_10k_candles"));
+        var (candle, flames) = ReadCandles(world, Path.Combine(root, "pkg_d_10k_candles"));
+        world.Props.AddRange(flames.Select(flame => new Prop(candle, Matrix.CreateTranslation(flame))));
+        world.Lamps.AddRange(GatherLamps(flames));
         world.Mood = new Mood
         {
             SunColor = Vector3.Zero,
@@ -111,8 +113,10 @@ public static class PalaceWorld
             .Select(cube => new Lamp(cube.Aggregate((a, b) => a + b) / cube.Count(), new Vector3(0.0042f, 0.00125f, 0.00026f) * cube.Count(), 9))];
     }
 
-    // reads the first candle only, because the file holds ten thousand copies of it, and a light node at each flame
-    private static void AddCandles(World world, string folder)
+    /// <summary>
+    /// Reads the place of each flame, and the first candle only, because the file holds ten thousand copies of it. The flame is at the origin of the candle.
+    /// </summary>
+    public static (ModelScene Candle, List<Vector3> Flames) ReadCandles(World world, string folder)
     {
         using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "NewSponza_4_Combined_glTF.gltf")));
         var file = document.RootElement;
@@ -140,9 +144,7 @@ public static class PalaceWorld
             world.Looks[materials[name]] = new Look { HasShadow = false };
         }
 
-        var candle = new ModelScene("candle", [new ModelNode("candle", -1, Matrix.Identity)], parts, [], []);
-        world.Props.AddRange(flames.Select(flame => new Prop(candle, Matrix.CreateTranslation(flame))));
-        world.Lamps.AddRange(GatherLamps(flames));
+        return (new ModelScene("candle", [new ModelNode("candle", -1, Matrix.Identity)], parts, [], []), flames);
 
         T[] Read<T>(JsonElement accessor, int count)
             where T : struct

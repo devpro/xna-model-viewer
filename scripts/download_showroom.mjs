@@ -312,6 +312,10 @@ const courtyardHash = '85874077735808150e679b3c71d70a37a270cb8833f4911325aa1099d
 // leaves out the light version of the model
 const collectCourtyard = folder => downloadZip('https://casual-effects.com/g3d/data10/research/model/San_Miguel/San_Miguel.zip', courtyardHash, folder, name => !name.includes('low-poly'));
 
+const cathedralHash = 'b7980306d30d4cc93deb3596082cfa63831b3902e51892e386f5e3721ed06e5c';
+
+const collectCathedral = folder => downloadZip('https://casual-effects.com/g3d/data10/research/model/sibenik/sibenik.zip', cathedralHash, folder, () => true);
+
 const packs = [
   { name: 'SuperTuxKart', commit: kartRevision, patterns: [...kartTracks, ...karts, ...kartMusic, ...kartSounds], collect: collectKarts },
   {
@@ -410,6 +414,7 @@ const packs = [
   { name: 'Zero-Day', patterns: [zeroDayHash], collect: collectZeroDay },
   { name: 'Sun Temple', patterns: [templeHash], collect: collectTemple },
   { name: 'San Miguel', patterns: [courtyardHash], collect: collectCourtyard },
+  { name: 'Sibenik', patterns: [cathedralHash], collect: collectCathedral },
 ];
 
 // gets one pack when its name is given, to try a change without the others

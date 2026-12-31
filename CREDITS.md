@@ -54,6 +54,7 @@ Bistro interior           | Amazon Lumberyard, glTF by AMD                      
 Zero-Day                  | [Mike Winkelmann (Beeple)](https://developer.nvidia.com/orca/beeple-zero-day), for the open content of NVIDIA                                           | CC-BY 4.0
 Sun Temple                | [Epic Games](https://developer.nvidia.com/ue4-sun-temple), for the open content of NVIDIA                                                               | CC-BY-NC-SA 4.0, not for commercial use
 San Miguel                | Guillermo M. Leal Llaguno, from [Morgan McGuire's Computer Graphics Archive](https://casual-effects.com/data)                                           | CC-BY 3.0 on the site, research and educational use in the file
+Sibenik                   | Marko Dabrovic, holes closed by Kenzie Lamar, images by Morgan McGuire, from [his archive](https://casual-effects.com/data)                             | CC-BY-NC, not for commercial use
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

@@ -255,6 +255,19 @@ public static class HallList
              new(new Vector3(30, 16, -108), new Vector3(66, 17, -148), new Vector3(-3, 1, 1)),
              new(new Vector3(-60, 40, 20), new Vector3(30, 8, -110), new Vector3(5, -1, -3)),
              new(new Vector3(10, 2.6f, 100), new Vector3(-6, 6, 0), new Vector3(-1, 0.1f, -5)),
-             new(new Vector3(150, 70, 100), new Vector3(-20, 0, -60), new Vector3(-7, -2, -2))])
+             new(new Vector3(150, 70, 100), new Vector3(-20, 0, -60), new Vector3(-7, -2, -2))]),
+        new Hall("The Cathedral", "Rendering research", "Sibenik",
+            "The cathedral of Sibenik in Croatia, built of stone only. Its model has tested the light of renderers since 2002.",
+            "The Stone Choir", "Move the light of the day along the walls, until each carved face has told its name.",
+            "Marko Dabrovic, from the archive of Morgan McGuire", "CC BY-NC, not for commercial use",
+            [],
+            "", CathedralWorld.Load,
+            [new(new Vector3(-17, -13.2f, 0), new Vector3(10, -9, 0), new Vector3(3, 0, 0)),
+             new(new Vector3(-13, -13.6f, 1.2f), new Vector3(-8, -14.6f, -3), new Vector3(1.2f, 0.3f, 0.4f)),
+             new(new Vector3(12, -11, 0), new Vector3(-20, -7, 0), new Vector3(-3, 0, 0)),
+             new(new Vector3(-4, -13.6f, 6.8f), new Vector3(-12, -12, -7.6f), new Vector3(-1.5f, 0, -0.5f)),
+             new(new Vector3(6, -11.6f, -1.5f), new Vector3(16, -8.4f, 1), new Vector3(1.5f, 0.3f, 0.8f)),
+             new(new Vector3(-6, -13.5f, -5.5f), new Vector3(6, -9, 3), new Vector3(-1.5f, 0.4f, 0)),
+             new(new Vector3(7.5f, -12.4f, 0.3f), new Vector3(7.6f, 8, 0), new Vector3(0, 3, 0))])
     ];
 }
