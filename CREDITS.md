@@ -56,6 +56,12 @@ Sun Temple                | [Epic Games](https://developer.nvidia.com/ue4-sun-te
 San Miguel                | Guillermo M. Leal Llaguno, from [Morgan McGuire's Computer Graphics Archive](https://casual-effects.com/data)                                           | CC-BY 3.0 on the site, research and educational use in the file
 Sibenik                   | Marko Dabrovic, holes closed by Kenzie Lamar, images by Morgan McGuire, from [his archive](https://casual-effects.com/data)                             | CC-BY-NC, not for commercial use
 Lone Monk                 | Carlo Bergonzini (Monorender), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                           | CC-BY
+Wanderer                  | Daniel Bystedt, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                                          | CC-BY-SA
+Temple                    | Dominik Graf, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                                            | CC-BY-SA
+Race Spaceship            | Alessandro Chiffi, ONdata Studio, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                        | CC-BY
+Wasp Bot                  | Emiliano Colantoni, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                                      | CC-BY 4.0
+Secret Deer               | [orencloud](https://www.artstation.com/orencloud), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                       | CC-BY-SA 4.0
+Scanlands                 | [Piotr Krynski](https://krynski.artstation.com/), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                        | CC-BY-SA
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

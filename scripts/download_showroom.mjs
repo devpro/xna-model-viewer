@@ -3,7 +3,7 @@
 // Needs only Node.js and git, and Blender for the packs that only it can read. Each pack is pinned to a commit, a revision or a SHA256, and keeps its own license.
 
 import { execFile } from 'node:child_process';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -338,25 +338,49 @@ async function findBlender() {
   throw new Error('this pack needs Blender 5.2 or later, from https://www.blender.org/download/. The BLENDER variable can give the path of the program');
 }
 
-const monkHash = 'eea2bbfb3f9271050f523c8351fca40f2f559ce84b42b0143e949ecdb4594c3b';
+// names the images that the conversion leaves out, because Blender only uses them in a computation that glTF does not know
+const blenderScenes = [
+  { name: 'Lone Monk', file: 'cycles/lone-monk_cycles_and_exposure-node_demo.blend', hash: 'eea2bbfb3f9271050f523c8351fca40f2f559ce84b42b0143e949ecdb4594c3b', images: ['LeafSet019_1K_Opacity.jpg'] },
+  {
+    name: 'Wanderer',
+    file: 'eevee/wanderer/wanderer_v2.blend',
+    hash: 'fc22fce2cf8a72cabbadf9ee73371aa0e4b63e598a901e670a2b8e0a4302a099',
+    images: ['New_Graph_height.png', ...Array.from({ length: 9 }, (_, i) => ['BaseColor', 'Metallic', 'Normal', 'Roughness'].map(kind => `wanderer_${1001 + i}_${kind}.png`)).flat()],
+  },
+  { name: 'Temple', file: 'eevee/temple/temple.blend', hash: '40ed9d70be5149c54b683aa446810712e0fa11223d09ad3cac5ea29f64d38c54', images: ['GameGrass_Alpha.png', 'Grass_Diffuse.png', 'Grass_Normal.png'] },
+  { name: 'Race Spaceship', file: 'eevee/race_spaceship/race_spaceship.blend', hash: '282911120247f944de3a665b2d37f0fcc3254fc3f0c9da38623cdb94eacff71a', images: [] },
+  { name: 'Wasp Bot', file: 'eevee/wasp_bot/wasp_bot.blend', hash: 'f2b5fa51681ad90c850ba709657d65a37cc22e2163a04bb902ce1c628fe5082a', images: ['Bump', 'color', 'leather-3.jpg', 'scratched-metal.jpg', 'sss.png'] },
+  { name: 'Secret Deer', file: 'splash/blender-3.1-splash.zip', hash: '6d37c25ff01ea3ffb551ff666897b7fcb3d757ee610ed07cd0e295dbac720a7a', images: [], license: 'LICENSE' },
+  // leaves out the 180,000 trees of the islands, because they make 350 million triangles
+  { name: 'Scanlands', file: 'splash/blender-3.3-splash.blend', hash: '22aa5b6cc69ea9689e40dbeba9fe0aa29536cb682401fb6006573fc628e89cb6', images: [], hasParticles: false },
+];
 
 // uses the language of Blender for the conversion, because Blender takes its orders in no other way
-const convertMonk = [
+const convertBlend = ({ images, license = 'README', hasParticles = true }) => [
   'import bpy, os',
   // needs the full path, because the export puts a relative one at the root of the disk
   'os.chdir(os.path.dirname(bpy.data.filepath))',
-  'bpy.ops.export_scene.gltf(filepath=os.path.abspath("lone-monk.gltf"), export_format="GLTF_SEPARATE", export_apply=True, export_animations=False, use_renderable=True)',
-  // saves the shape of the leaves, which the conversion leaves out, and the license
-  'open("leaf_opacity.jpg", "wb").write(bpy.data.images["LeafSet019_1K_Opacity.jpg"].packed_file.data)',
-  'open("README.txt", "w", encoding="utf-8").write(bpy.data.texts[0].as_string())',
+  ...hasParticles ? [] : ['[item.modifiers.remove(modifier) for item in bpy.data.objects for modifier in list(item.modifiers) if modifier.type == "PARTICLE_SYSTEM"]'],
+  'bpy.ops.export_scene.gltf(filepath=os.path.abspath("scene.gltf"), export_format="GLTF_SEPARATE", export_apply=True, export_animations=False, use_renderable=True)',
+  `[open(name, "wb").write(bpy.data.images[name].packed_file.data) for name in ${JSON.stringify(images)}]`,
+  // keeps the license, which the author writes in a text inside the file
+  `[open("README.txt", "w", encoding="utf-8").write(text.as_string()) for text in bpy.data.texts if "${license}" in text.name.upper()]`,
 ].join('; ');
 
-async function collectMonk(folder) {
+async function collectBlend(folder, scene) {
   const blender = await findBlender();
-  const source = join(folder, 'lone-monk.blend');
+  const source = join(folder, 'source.blend');
   await mkdir(folder, { recursive: true });
-  await writeFile(source, await fetchVerified('https://download.blender.org/demo/cycles/lone-monk_cycles_and_exposure-node_demo.blend', monkHash));
-  await runBlender(blender, source, '--python-expr', convertMonk);
+  const address = `https://download.blender.org/demo/${scene.file}`;
+  if (scene.file.endsWith('.zip')) {
+    await downloadZip(address, scene.hash, folder, name => name.endsWith('.blend') && !name.includes('__MACOSX'));
+    const name = (await readdir(folder, { recursive: true })).find(file => file.endsWith('.blend'));
+    await rename(join(folder, name), source);
+  } else {
+    await writeFile(source, await fetchVerified(address, scene.hash));
+  }
+
+  await runBlender(blender, source, '--python-expr', convertBlend(scene));
   await rm(source);
 }
 
@@ -459,7 +483,7 @@ const packs = [
   { name: 'Sun Temple', patterns: [templeHash], collect: collectTemple },
   { name: 'San Miguel', patterns: [courtyardHash], collect: collectCourtyard },
   { name: 'Sibenik', patterns: [cathedralHash], collect: collectCathedral },
-  { name: 'Lone Monk', patterns: [monkHash, convertMonk], collect: collectMonk },
+  ...blenderScenes.map(scene => ({ name: scene.name, patterns: [scene.hash, convertBlend(scene)], collect: folder => collectBlend(folder, scene) })),
 ];
 
 // gets one pack when its name is given, to try a change without the others
