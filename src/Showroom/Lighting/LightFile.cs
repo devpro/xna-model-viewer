@@ -68,7 +68,7 @@ public static class LightFile
 
         var (front, back) = (ReadAll(samples), ReadAll(samples));
         var around = new Panorama(ReadAll(Panorama.Width * Panorama.Height), ReadOne(), ReadOne(), ReadOne());
-        return new SolvedLight(front, back, around) 
+        return new SolvedLight(front, back, around)
         {
             Open = (ReadOpen(), ReadOpen()),
             Sun = [.. Enumerable.Range(0, samples).Select(_ => reader.ReadBoolean())]

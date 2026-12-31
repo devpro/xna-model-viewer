@@ -235,7 +235,7 @@ public sealed class LightSolver
                 Parallel.For(0, count, options, i => (front[i], back[i]) = (nextFront[i] + lampFront[i] + sunFront[i], nextBack[i] + lampBack[i] + sunBack[i]));
                 // looks around before the sun is taken out, because the reflections show it too
                 var around = LookAround();
-                return new SolvedLight([.. nextFront.Zip(lampFront, (one, two) => one + two)], [.. nextBack.Zip(lampBack, (one, two) => one + two)], around) 
+                return new SolvedLight([.. nextFront.Zip(lampFront, (one, two) => one + two)], [.. nextBack.Zip(lampBack, (one, two) => one + two)], around)
                 {
                     Open = (_openFront, _openBack),
                     Sun = [.. sunFront.Zip(sunBack, (one, two) => one != Vector3.Zero || two != Vector3.Zero)]
