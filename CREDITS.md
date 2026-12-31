@@ -62,6 +62,13 @@ Race Spaceship            | Alessandro Chiffi, ONdata Studio, from the [demo fil
 Wasp Bot                  | Emiliano Colantoni, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                                      | CC-BY 4.0
 Secret Deer               | [orencloud](https://www.artstation.com/orencloud), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                       | CC-BY-SA 4.0
 Scanlands                 | [Piotr Krynski](https://krynski.artstation.com/), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                        | CC-BY-SA
+Red Autumn Forest         | [Robin Tran](https://artstation.com/robin_tran), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                         | CC-BY-SA 3.0
+Greek Street              | [Gaku Tada](http://gakutada.com/), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                       | CC-BY-SA
+Monster Under The Bed     | [Metin Seven](https://metinseven.nl), Blake Stevenson, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                   | CC-BY
+Splash Fox                | [Daniel Bystedt](https://www.artstation.com/dbystedt), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                   | CC-BY-SA 3.0
+Cozy Kitchen              | [Nicole Morena](https://www.artstation.com/nickyblender), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                | CC-BY-SA
+White Loft                | Lynxsdesign, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                                             | CC-BY
+Tree Creature             | [Daniel Bystedt](https://www.artstation.com/dbystedt), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                   | CC-BY-NC-SA
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

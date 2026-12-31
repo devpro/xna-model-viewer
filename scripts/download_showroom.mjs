@@ -353,19 +353,32 @@ const blenderScenes = [
   { name: 'Secret Deer', file: 'splash/blender-3.1-splash.zip', hash: '6d37c25ff01ea3ffb551ff666897b7fcb3d757ee610ed07cd0e295dbac720a7a', images: [], license: 'LICENSE' },
   // leaves out the 180,000 trees of the islands, because they make 350 million triangles
   { name: 'Scanlands', file: 'splash/blender-3.3-splash.blend', hash: '22aa5b6cc69ea9689e40dbeba9fe0aa29536cb682401fb6006573fc628e89cb6', images: [], hasParticles: false },
+  { name: 'Red Autumn Forest', file: 'splash/blender-2.91-splash.blend', hash: 'b60bd6d566d202cc9cd8c0bd260a45be0ab8c37fc24e0d2e9c909efa41e94655', images: [] },
+  { name: 'Greek Street', file: 'splash/blender-4.0-splash.blend', hash: 'fec31be671d68e2594d087865fb2a8bbbc2929c56e365085a8d4e6af260fb67f', images: [], license: 'LICENSE', paint: 'Attribute' },
+  { name: 'Monster Under The Bed', file: 'cycles/monster_under_the_bed_sss_demo_by_metin_seven.blend', hash: '9463082f8d365ad8ae19c1ba86429deb3b532c5a2d0db0b9492c3c759f64d28d', images: [] },
+  { name: 'Splash Fox', file: 'splash/blender-2.90-splash.blend', hash: '80b29f6dcd099460a60ae100503188474145495222bd88fea1b4df0bf0383041', images: ['head_color_1', 'head_color_2', 'head_color_3', 'head_color_4', 'paintStrokes_background_v001.png'], license: 'CREDITS: DANIEL', licensePlace: 'text.as_string()', paint: 'Col' },
+  // has no license inside, so the page of the demo files gives it
+  { name: 'Cozy Kitchen', file: 'splash/blender-3.5-splash.blend', hash: '5f27c41cf828ca15ffd06fc3ad3d971343f6af4a29828c834252229a26dce395', images: [], bakes: true, note: 'Cozy Kitchen, by Nicole Morena, CC-BY-SA: https://www.blender.org/download/demo-files/' },
+  { name: 'White Loft', file: 'splash/blender-4.1-splash.blend', hash: '467ce0c73abe2b19764ee0572d7a544565488ca46844002af455fdedb9f4e1fe', images: [], note: 'Splash screen of Blender 4.1, by Lynxsdesign, CC-BY: https://www.blender.org/download/demo-files/' },
+  { name: 'Tree Creature', file: 'eevee/tree_creature/tree_creature.blend', hash: 'dfe4dd0c3fc0013087482eb2b158b9b02158adcaadcb4423af044c1facea2e36', images: [1001, 1002, 1003].map(tile => `treeCreature_${tile}_BaseColor.${tile}.png`), license: 'TREE_CREATURE_CREDITS' },
 ];
 
 // uses the language of Blender for the conversion, because Blender takes its orders in no other way
-const convertBlend = ({ images, license = 'README', hasParticles = true }) => [
+const convertBlend = ({ images, license = 'README', licensePlace = 'text.name', hasParticles = true, paint, bakes, note }) => [
   'import bpy, os',
   // needs the full path, because the export puts a relative one at the root of the disk
   'os.chdir(os.path.dirname(bpy.data.filepath))',
   ...hasParticles ? [] : ['[item.modifiers.remove(modifier) for item in bpy.data.objects for modifier in list(item.modifiers) if modifier.type == "PARTICLE_SYSTEM"]'],
-  'bpy.ops.export_scene.gltf(filepath=os.path.abspath("scene.gltf"), export_format="GLTF_SEPARATE", export_apply=True, export_animations=False, use_renderable=True)',
+  // chooses the colors that the artist painted, because the export takes a plain white set when the material mixes its colors
+  ...paint ? [`[setattr(mesh.color_attributes, "active_color", colors) for mesh in bpy.data.meshes for colors in [mesh.color_attributes.get("${paint}") or mesh.color_attributes.get("Col")] if colors]`] : [],
+  `bpy.ops.export_scene.gltf(filepath=os.path.abspath("scene.gltf"), export_format="GLTF_SEPARATE", export_apply=True, export_animations=False, use_renderable=True${paint || bakes ? ', export_vertex_color="ACTIVE"' : ''})`,
   `[open(name, "wb").write(bpy.data.images[name].packed_file.data) for name in ${JSON.stringify(images)}]`,
   // keeps the license, which the author writes in a text inside the file
-  `[open("README.txt", "w", encoding="utf-8").write(text.as_string()) for text in bpy.data.texts if "${license}" in text.name.upper()]`,
+  `[open("README.txt", "w", encoding="utf-8").write(text.as_string()) for text in bpy.data.texts if "${license}" in ${licensePlace}.upper()]`,
+  ...note ? [`open("README.txt", "w", encoding="utf-8").write("${note}")`] : [],
 ].join('; ');
+
+const bakeScript = join(import.meta.dirname, 'bake_colors.py');
 
 async function collectBlend(folder, scene) {
   const blender = await findBlender();
@@ -380,7 +393,7 @@ async function collectBlend(folder, scene) {
     await writeFile(source, await fetchVerified(address, scene.hash));
   }
 
-  await runBlender(blender, source, '--python-expr', convertBlend(scene));
+  await runBlender(blender, source, ...scene.bakes ? ['--python', bakeScript] : [], '--python-expr', convertBlend(scene));
   await rm(source);
 }
 

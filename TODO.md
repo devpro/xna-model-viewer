@@ -2,17 +2,21 @@
 
 1. Draw the other extra layers of glTF, such as the light that a road sign sends back to where it comes from (retroreflection).
 2. Color the light of the sun behind the stained glass of The Cathedral: only the glass has colors, and the floor gets plain light.
-3. Find music for The Cathedral, San Miguel and the seven scenes from Blender, which are silent.
+3. Find music for The Cathedral, San Miguel and the fourteen scenes from Blender, which are silent.
 4. Look at The Reactor on the gaming PC, near the red robot: the flicker is fixed in `c734e04`, and only checked on the development PC.
 
 ## Next hall
 
-The showroom has 31 halls, and the last one is The City on the Water, from *Scanlands*.
+The showroom has 38 halls, and the last one is The Branch, from *Tree Creature*.
 A new scene from Blender takes one line in `blenderScenes` of `download_showroom.mjs`, and a world that gives back what the conversion loses, such as a changed color or a mask.
 What is left on <https://download.blender.org/demo/>:
 
 - *Archiviz* (CC0, an apartment) and *Ember Forest* (CC-BY, a burnt tree with sparks) convert well, but are simple.
-- *Tree Creature* and the splash screens *2.90*, *2.91*, *3.4*, *3.6* and *4.0* and later: the license of each file has to be checked first, in a text inside the file.
+- The splash screens *3.4*, *3.6* (CC-BY, in a zip) and *5.0* (*Rampage Rally*, CC-BY-SA, a very heavy file) have not been tried.
+- *Flat Archiviz* (CC-BY) is a second modern flat, close to The White Loft.
+- *Loft* is left out, because no license has been found for it.
+- The splash screens *4.2*, *4.3*, *5.1*, *5.2* and *5.3* are left out, because their strokes and their fur are made by Blender, and glTF does not have them.
+- The splash screen *4.5* is left out, because it shows the world of DOGWALK, which already has a hall.
 - *Tiger* is left out, because its fur is made of hairs, which glTF does not have.
 - *Mr. Elephant* is left out, because its license allows no change.
 
