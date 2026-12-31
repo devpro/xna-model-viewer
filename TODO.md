@@ -2,20 +2,19 @@
 
 1. Draw the other extra layers of glTF, such as the light that a road sign sends back to where it comes from (retroreflection).
 2. Color the light of the sun behind the stained glass of The Cathedral: only the glass has colors, and the floor gets plain light.
-3. Find music for The Cathedral and San Miguel, which are silent.
+3. Find music for The Cathedral, San Miguel and The Cloister, which are silent.
 4. Look at The Reactor on the gaming PC, near the red robot: the flicker is fixed in `c734e04`, and only checked on the development PC.
 
 ## Next hall
 
-The showroom has 24 halls, and the last one is The Cathedral.
-The next one is number 25, and the first candidate is *Lone Monk*, from the Blender demo files below.
+The showroom has 25 halls, and the last one is The Cloister, from *Lone Monk*.
+`collectMonk` in `download_showroom.mjs` converts a `.blend` file with the Blender of the PC, and refuses one older than 5.2.
+The same conversion can open *Wanderer*, *Secret Deer*, *Scanlands* and maybe Jungle Ruins:
 
-1. Get the portable version of Blender from blender.org, with its checksum verified, and keep it outside the repository.
-   It is not downloaded yet, and Blender was not found on the development PC.
-2. Check the license of *Lone Monk*, then try to convert it to glTF.
-3. Decide how another PC gets the converted files, because `download_showroom.mjs` cannot convert them without Blender.
+- The license of each file has to be checked first: *Lone Monk* has it in a text inside the file.
+- The page of the demo files refuses scripts, but <https://download.blender.org/demo/> lists some of them, such as *Wanderer*.
+- The conversion loses what Blender computes, such as a changed color or a mask, so the hall gives it back.
 
-The same conversion opens *Secret Deer*, *Scanlands*, *Wanderer* and maybe Jungle Ruins.
 Without Blender, the easiest next hall is another people of 0 A.D., such as the Mauryas:
 
 - A town derives from `AncientBuilder`, and `PersiaWorld` is the latest example.
@@ -39,7 +38,8 @@ Open projects with high-craft 3D models and scenery, beyond the packs in `script
   Holds a large library of cathedrals, cobblestone alleys, taverns, manors, guards, torches and interior props.
 
 - **[Blender Demo Files](https://www.blender.org/download/demo-files/)** and **[Blender Studio Films](https://studio.blender.org/films/)** (`.blend`; CC-BY or CC0)
-  Free direct downloads include *Secret Deer* (enchanted forest) and *Lone Monk* (stone monastery interior).
+  Free direct downloads include *Secret Deer* (enchanted forest).
+  The showroom has *Lone Monk*.
   Full film archives for *Spring* (stone spirits and alpine valley) and *Sprite Fright* (dark enchanted woods) are CC-BY 4.0 through a Blender Studio subscription.
 
 - **[0 A.D. full repository](https://gitea.wildfiregames.com/0ad/0ad)** (Collada; CC-BY-SA 3.0)

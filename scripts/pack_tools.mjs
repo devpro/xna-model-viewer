@@ -128,7 +128,7 @@ async function downloadLargeFiles(pack, clone, files) {
   }));
 }
 
-async function fetchVerified(url, hash) {
+export async function fetchVerified(url, hash) {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`${url} gives the status ${response.status}`);

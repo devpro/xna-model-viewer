@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Downloads parts of open source games into the showroom folder, which the showroom turns into scenes.
-// Needs only Node.js and git. Each pack is pinned to a commit, a revision or a SHA256, and keeps its own license.
+// Needs only Node.js and git, and Blender for the packs that only it can read. Each pack is pinned to a commit, a revision or a SHA256, and keeps its own license.
 
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addGodotMaterials, downloadAll, downloadZip, downloadZippedModel, listFiles } from './pack_tools.mjs';
+import { promisify } from 'node:util';
+import { addGodotMaterials, downloadAll, downloadZip, downloadZippedModel, fetchVerified, listFiles } from './pack_tools.mjs';
 
 const showroom = join(dirname(dirname(fileURLToPath(import.meta.url))), 'showroom');
 
@@ -316,6 +318,48 @@ const cathedralHash = 'b7980306d30d4cc93deb3596082cfa63831b3902e51892e386f5e3721
 
 const collectCathedral = folder => downloadZip('https://casual-effects.com/g3d/data10/research/model/sibenik/sibenik.zip', cathedralHash, folder, () => true);
 
+// refuses the scripts of a file, and the settings of the user
+const runBlender = (program, ...options) =>
+  promisify(execFile)(program, ['--background', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1', ...options], { maxBuffer: 1 << 26 });
+
+// looks where the installers put it, because the one of Windows does not add it to the PATH
+async function findBlender() {
+  const windows = join(process.env.ProgramFiles ?? '', 'Blender Foundation');
+  const versions = await readdir(windows).catch(() => []);
+  const newest = versions.sort((a, b) => b.localeCompare(a, 'en', { numeric: true })).map(name => join(windows, name, 'blender.exe'));
+  // ends with the only name that the Microsoft Store gives, which shows no text: the exit code has to tell the version
+  for (const program of [process.env.BLENDER, 'blender', ...newest, '/Applications/Blender.app/Contents/MacOS/Blender', 'blender-launcher'].filter(Boolean)) {
+    // refuses an older one, which cannot read all that the file holds
+    if (await runBlender(program, '--python-expr', 'import bpy; assert bpy.app.version >= (5, 2, 0)').catch(() => null)) {
+      return program;
+    }
+  }
+
+  throw new Error('this pack needs Blender 5.2 or later, from https://www.blender.org/download/. The BLENDER variable can give the path of the program');
+}
+
+const monkHash = 'eea2bbfb3f9271050f523c8351fca40f2f559ce84b42b0143e949ecdb4594c3b';
+
+// uses the language of Blender for the conversion, because Blender takes its orders in no other way
+const convertMonk = [
+  'import bpy, os',
+  // needs the full path, because the export puts a relative one at the root of the disk
+  'os.chdir(os.path.dirname(bpy.data.filepath))',
+  'bpy.ops.export_scene.gltf(filepath=os.path.abspath("lone-monk.gltf"), export_format="GLTF_SEPARATE", export_apply=True, export_animations=False, use_renderable=True)',
+  // saves the shape of the leaves, which the conversion leaves out, and the license
+  'open("leaf_opacity.jpg", "wb").write(bpy.data.images["LeafSet019_1K_Opacity.jpg"].packed_file.data)',
+  'open("README.txt", "w", encoding="utf-8").write(bpy.data.texts[0].as_string())',
+].join('; ');
+
+async function collectMonk(folder) {
+  const blender = await findBlender();
+  const source = join(folder, 'lone-monk.blend');
+  await mkdir(folder, { recursive: true });
+  await writeFile(source, await fetchVerified('https://download.blender.org/demo/cycles/lone-monk_cycles_and_exposure-node_demo.blend', monkHash));
+  await runBlender(blender, source, '--python-expr', convertMonk);
+  await rm(source);
+}
+
 const packs = [
   { name: 'SuperTuxKart', commit: kartRevision, patterns: [...kartTracks, ...karts, ...kartMusic, ...kartSounds], collect: collectKarts },
   {
@@ -415,6 +459,7 @@ const packs = [
   { name: 'Sun Temple', patterns: [templeHash], collect: collectTemple },
   { name: 'San Miguel', patterns: [courtyardHash], collect: collectCourtyard },
   { name: 'Sibenik', patterns: [cathedralHash], collect: collectCathedral },
+  { name: 'Lone Monk', patterns: [monkHash, convertMonk], collect: collectMonk },
 ];
 
 // gets one pack when its name is given, to try a change without the others

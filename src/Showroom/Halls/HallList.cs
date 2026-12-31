@@ -268,6 +268,18 @@ public static class HallList
              new(new Vector3(-4, -13.6f, 6.8f), new Vector3(-12, -12, -7.6f), new Vector3(-1.5f, 0, -0.5f)),
              new(new Vector3(6, -11.6f, -1.5f), new Vector3(16, -8.4f, 1), new Vector3(1.5f, 0.3f, 0.8f)),
              new(new Vector3(-6, -13.5f, -5.5f), new Vector3(6, -9, 3), new Vector3(-1.5f, 0.4f, 0)),
-             new(new Vector3(7.5f, -12.4f, 0.3f), new Vector3(7.6f, 8, 0), new Vector3(0, 3, 0))])
+             new(new Vector3(7.5f, -12.4f, 0.3f), new Vector3(7.6f, 8, 0), new Vector3(0, 3, 0))]),
+        new Hall("The Cloister", "Blender demo", "Lone Monk",
+            "A monastery in the sun, seen from a room of books that nobody has put back. Its author made it to show the light of Blender.",
+            "The Last Scribe", "Put the books back on their shelves. Each one tells a day of the monastery, and the bell rings when a year is complete.",
+            "Carlo Bergonzini (Monorender)", "CC-BY",
+            [],
+            "", CloisterWorld.Load,
+            [new(new Vector3(20, 0.95f, -8.7f), new Vector3(20, 1.4f, -30), new Vector3(0.4f, 0.3f, -0.3f)),
+             new(new Vector3(14, 1.6f, -18), new Vector3(30, 3, -35), new Vector3(-1, 0.4f, -2)),
+             new(new Vector3(12.5f, 1.5f, -9.2f), new Vector3(17, 1.2f, -12.5f), new Vector3(1.8f, 0, 0)),
+             new(new Vector3(20, 1.1f, -14.5f), new Vector3(20, 2.6f, -22), new Vector3(0, 0.8f, 1.2f)),
+             new(new Vector3(21.6f, 1.5f, -9.2f), new Vector3(19.6f, 0.75f, -10.6f), new Vector3(-0.8f, 0.1f, 0)),
+             new(new Vector3(20, 5, -14), new Vector3(20, 4.5f, -34), new Vector3(0, 1.5f, 1))])
     ];
 }
