@@ -91,4 +91,12 @@ public static class Shapes
     {
         return new ModelScene(model.Name, model.Nodes, [.. model.Parts.Select(part => part with { Material = getMaterial(part) })], model.Clips, model.Warnings) { Lamps = model.Lamps };
     }
+
+    /// <summary>
+    /// Leaves out the shapes that only stop the player. Godot knows them by the end of their name, and never draws them.
+    /// </summary>
+    public static ModelScene RemoveColliders(ModelScene model)
+    {
+        return new ModelScene(model.Name, model.Nodes, [.. model.Parts.Where(part => !model.Nodes[part.Node].Name.Contains("colonly", StringComparison.OrdinalIgnoreCase))], model.Clips, model.Warnings) { Lamps = model.Lamps };
+    }
 }

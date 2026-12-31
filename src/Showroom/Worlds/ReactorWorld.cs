@@ -16,7 +16,8 @@ public static class ReactorWorld
         var folder = Path.Combine(root, "models");
         foreach (var name in new[] { "core", "structure", "props" })
         {
-            world.Props.Add(new Prop(ModelImporter.Load(Path.Combine(folder, $"{name}.glb")), Matrix.Identity));
+            // flickers with them, because they lie on the crates and the barriers
+            world.Props.Add(new Prop(Shapes.RemoveColliders(ModelImporter.Load(Path.Combine(folder, $"{name}.glb"))), Matrix.Identity));
         }
 
         AddLamps(world, root);
