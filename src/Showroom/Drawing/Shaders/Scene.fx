@@ -7,6 +7,8 @@
 #define PI 3.14159265
 #define FAR 60000
 #define LAMPS_PER_CELL 24
+#define ROOM_SIZE float2(1024, 512)
+#define ROOM_LEVELS 8
 
 float4x4 ViewProjection;
 float3 EyePosition;
@@ -58,6 +60,14 @@ float4 UvTurn;
 // is the color that shows where the alpha of the image is clear, for the people of 0 A.D.
 float4 TeamColor;
 
+// tells that the corners hold the light of the scene, then gives what is seen around its middle, and where its walls are
+float Lit;
+float3 RoomCenter;
+float3 RoomMin;
+float3 RoomMax;
+float RoomLight;
+
+texture2D RoomMap; sampler2D RoomSampler = sampler_state { Texture = <RoomMap>; MinFilter = Linear; MagFilter = Linear; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
 texture2D BaseMap; sampler2D BaseSampler = sampler_state { Texture = <BaseMap>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap; };
 texture2D NormalMap; sampler2D NormalSampler = sampler_state { Texture = <NormalMap>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap; };
 texture2D MetalMap; sampler2D MetalSampler = sampler_state { Texture = <MetalMap>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Wrap; };
@@ -161,6 +171,30 @@ float3 GetAir(float3 direction)
     return color + SunColor * (0.05 * pow(near, 8) + 0.02 * pow(near, 2));
 }
 
+// reads one of the copies of the room, which are under each other, because the choice of a mipmap is lost on the way to OpenGL.
+// Each copy is half as large as the one before, with one more column on each side for the blur of the card
+float3 ReadRoom(float2 uv, float level)
+{
+    float2 size = ROOM_SIZE / exp2(level);
+    float top = 2 * (ROOM_SIZE.y - size.y);
+    float2 texel = float2(1 + uv.x * size.x, top + clamp(uv.y * size.y, 0.5, size.y - 0.5));
+    return tex2Dlod(RoomSampler, float4(texel / float2(ROOM_SIZE.x + 2, ROOM_SIZE.y * 2), 0, 0)).rgb;
+}
+
+// shows the room again on a shiny surface. The walls are taken for a box, so that a window stays in its place
+float3 GetRoom(float3 position, float3 direction, float rough)
+{
+    float3 way = abs(direction) < 0.0001 ? 0.0001 : direction;
+    float3 one = (RoomMin - position) / way;
+    float3 two = (RoomMax - position) / way;
+    float3 far = max(one, two);
+    float3 seen = normalize(position + way * max(min(far.x, min(far.y, far.z)), 0) - RoomCenter);
+    float2 uv = float2(atan2(seen.x, seen.z) / (2 * PI) + 0.5, acos(clamp(seen.y, -1, 1)) / PI);
+    // follows how wide a rough surface spreads a reflection
+    float level = clamp(log2(212 * rough * rough), 0, ROOM_LEVELS - 1.001);
+    return lerp(ReadRoom(uv, floor(level)), ReadRoom(uv, floor(level) + 1), frac(level));
+}
+
 float ReadShadow(float4x4 place, float3 position, float index, float bias)
 {
     float4 p = mul(float4(position, 1), place);
@@ -258,9 +292,9 @@ float4 ScenePixel(SceneOutput input) : COLOR0
     float4 image = tex2D(BaseSampler, input.Uv.xy);
     float3 color = pow(max(image.rgb, 0), 2.2);
     color = lerp(color, TeamColor.rgb * color * 1.6, TeamColor.a * (1 - image.a));
-    float alpha = lerp(image.a, 1, TeamColor.a) * BaseColor.a * input.Color.a;
+    float alpha = lerp(image.a, 1, TeamColor.a) * BaseColor.a * lerp(input.Color.a, 1, Lit);
     clip(alpha - AlphaCutoff);
-    color *= BaseColor.rgb * pow(max(input.Color.rgb, 0), 2.2);
+    color *= BaseColor.rgb * lerp(pow(max(input.Color.rgb, 0), 2.2), 1, Lit);
 
     float3 toEye = EyePosition - input.World;
     float distance = max(length(toEye), 0.001);
@@ -275,7 +309,8 @@ float4 ScenePixel(SceneOutput input) : COLOR0
     // turns the normal to the side that is seen, because leaves and capes have two
     float3 flat = cross(ddx(input.World), ddy(input.World));
     flat *= sign(dot(flat, v));
-    n *= dot(n, flat) < 0 ? -1 : 1;
+    float isBack = dot(n, flat) < 0 ? 1 : 0;
+    n *= 1 - 2 * isBack;
 
     float3 map = tex2D(NormalSampler, input.Uv.xy).xyz * 2 - 1;
     // finds the third number itself, because some games only keep two
@@ -302,18 +337,29 @@ float4 ScenePixel(SceneOutput input) : COLOR0
     float3 diffuse = color * (1 - metal);
     float3 f0 = lerp(0.04, color, metal);
     float spread = rough * rough;
-    float3 result = Shine(n, v, SunDirection, diffuse, f0, spread) * SunColor * GetShadow(input.World, n, distance);
+    float3 result = Shine(n, v, SunDirection, diffuse, f0, spread) * SunColor * GetShadow(input.World, n, distance) * lerp(1, input.Color.a, Lit);
     // lets the sun through the leaves
     result += diffuse * SunColor * 0.25 * saturate(-dot(n, SunDirection)) * saturate(Wind);
 
     // takes the light of the sky from above, and the one of the ground from below
     float3 around = lerp(lerp(Ground, Horizon, saturate(n.y + 1)), lerp(Horizon, Zenith, 0.6), saturate(n.y));
-    result += diffuse * around * Ambient * shade;
+    float3 light = input.Color.rgb * lerp(input.Uv.z, input.Uv.w, isBack);
+    around = lerp(around, light, Lit);
+    result += diffuse * around * lerp(Ambient * shade, 1, Lit);
     float3 mirror = reflect(-v, n);
     float facing = saturate(dot(n, v));
     float3 fresnel = f0 + (max(1 - rough, f0) - f0) * pow(1 - facing, 5);
     float3 seen = lerp(GetAir(mirror), around, rough);
-    result += seen * fresnel * shade * lerp(Ambient, 1, Water) * (1 - 0.5 * rough);
+    if (Lit > 0.5)
+    {
+        // hides the reflections in the corners that get no light
+        seen = GetRoom(input.World, mirror, rough);
+        shade *= saturate(dot(light, float3(0.3, 0.6, 0.1)) / RoomLight + 0.1);
+        // takes the shine from what is fully dull, as in the files of these scenes
+        shade *= 1 - (1 - metal) * smoothstep(0.93, 1, rough);
+    }
+
+    float3 reflection = seen * fresnel * shade * lerp(lerp(Ambient, 1, Water), 1, Lit) * (1 - 0.5 * rough);
 
     if (LampCount > 0.5)
     {
@@ -343,6 +389,18 @@ float4 ScenePixel(SceneOutput input) : COLOR0
     float edgeLight = pow(1 - facing, 3) * Rim;
     result += lerp(Horizon, SunColor, 0.4) * edgeLight * saturate(dot(n, SunDirection) * 0.8 + 0.3);
     alpha = lerp(alpha, saturate(alpha + fresnel.g), Water);
+    if (Lit > 0.5)
+    {
+        // keeps the reflections of a glass as strong as they are, however clear it is
+        float seenAlpha = saturate(alpha + fresnel.g);
+        result = result * alpha / seenAlpha + reflection / seenAlpha;
+        alpha = seenAlpha;
+    }
+    else
+    {
+        result += reflection;
+    }
+
     return float4(AddFog(result, input.World, distance), alpha);
 }
 

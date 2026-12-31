@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Showroom.Drawing;
 using Showroom.Halls;
+using Showroom.Lighting;
 using Showroom.Loading;
 using Showroom.Worlds;
 
@@ -14,6 +15,7 @@ namespace Showroom;
 public sealed class ShowroomGame : Game
 {
     private const float DesignHeight = 1080;
+    private const string WaitForLight = "The light of this hall is being computed. It takes a minute or two, and only the first time.";
     private const float PanelWidth = 470;
     private const float PanelMargin = 28;
     private const float FastWalk = 4;
@@ -458,7 +460,7 @@ public sealed class ShowroomGame : Game
         List<PanelLine> lines =
         [
             new(LineKind.Subtitle, $"Hall {_hall + 1} of {HallList.All.Count}"), new(LineKind.Title, Hall.Title), new(LineKind.Subtitle, Hall.Game), new(LineKind.Space),
-            new(LineKind.Text, _message.Length > 0 ? _message : Hall.About), new(LineKind.Space),
+            new(LineKind.Text, _message.Length > 0 ? _message : !_isReady && LightFile.IsWorking ? WaitForLight : Hall.About), new(LineKind.Space),
             new(LineKind.Heading, $"A game it could become: {Hall.IdeaTitle}"), new(LineKind.Text, Hall.Idea), new(LineKind.Space)
         ];
         if (Hall.Tracks.Count > 0)

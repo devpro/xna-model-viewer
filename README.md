@@ -67,8 +67,8 @@ Any other folder of models that is put in `library` becomes a pack too.
 
 ## Showroom
 
-A second program shows what open-source games hold: forty-two scenes, with their music, their sounds and an idea of a game for each.
-It runs from the source, with the [.NET 10 SDK](https://dotnet.microsoft.com/download), Node.js, git, [Blender](https://www.blender.org/download/) 5.2 or later and about 16 GB:
+A second program shows what open-source games hold: fifty-nine scenes, with their music, their sounds and an idea of a game for each.
+It runs from the source, with the [.NET 10 SDK](https://dotnet.microsoft.com/download), Node.js, git, [Blender](https://www.blender.org/download/) 5.2 or later and about 17 GB:
 
 ```bash
 node scripts/download_showroom.mjs
@@ -76,6 +76,7 @@ dotnet run --project src/Showroom -c Release
 ```
 
 Only the fourteen scenes from The Cloister to The Branch need Blender, and the other scenes work without it.
+The seventeen scenes from The Country Kitchen to The White Coupe compute the light of their author the first time, which takes a minute or two, then keep it in a file.
 The window shows the keys, and a game pad does everything too.
 **Menu > Picture** goes from Light to Ultra, for a strong graphics card.
 

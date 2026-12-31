@@ -337,6 +337,37 @@ async function collectPalace(folder) {
   }
 }
 
+// takes the scenes of Benedikt Bitterli in the format of PBRT, without his pictures of them
+const rooms = {
+  kitchen: '8506052f2b938ef6c873941f2eb29f666c9678463ba153458da6b14a21b796b0',
+  staircase: '55ea2f43718fe58c22cf92b4f3a84f28027bcd2797ecc47ba4c2f1a18b288f9f',
+  staircase2: '102224b8e8210b68f9e4659fe954f7db5d826484b4bb475d89a6fded00f72a72',
+  'living-room': '40d44611eaf43c2906f00f72233ad9db15bcd02f581761d2baf8706289e960c4',
+  'living-room-2': '9e995f49fd1f9d9e0496520a7e032f8f50c92dfd9da26080f72d2306f1da370d',
+  'living-room-3': '87d3a13060954e1bd79cbb3e1b6677c84ae8843832121296352d4766f75a29bf',
+  bedroom: '2196013ad4009f0fe6e432486a2d76ad3b8837c005ead5d958398960c8b3cdcd',
+  bathroom: '44cbfe883a0db857b93434b512ecff84caf793fb775828c25d7c88b2eae149ad',
+  bathroom2: '7aec71e80fe98f59c96fafb02dad4e7a33ef1b15016f03704cf777c7c19ffb60',
+  'dining-room': '55f9b09caee9bf0eda25bda86b71a90a732d80ac6a0b7e3825456d9baeab2cdd',
+  classroom: 'c921202e1a03106d620ad96508609b03a2ad2c69b40c7ea867de6430bdb5969a',
+  spaceship: '068c8ba17bd956723fa6fedc6ddcb9020c59367ab1749e4089371520e9ebe5fc',
+  car: 'e969f20c52e8923f66e9b9dfbd8bea0b22289166ac4e916d23cf7f49bdeeb528',
+  car2: '767e56592fffd7a835058d5f38808d534d07a2b01976e7a5ec0053be18b1b32c',
+};
+
+async function collectRooms(folder) {
+  // gets one archive after the other, because the server is the one of a single person
+  for (const [name, hash] of Object.entries(rooms)) {
+    await downloadZip(`https://benedikt-bitterli.me/resources/pbrt-v4/${name}.zip`, hash, folder, file => !file.includes('TungstenRender'));
+  }
+}
+
+// names the trees of the pavilion, which are in the folder of another scene
+const pavilionTrees = [
+  ...[64, 65, 66, 67, 68, 69, 70, 71, 72, 78, 79, 80, 81, 82].map(number => `/landscape/geometry/mesh_${String(number).padStart(5, '0')}.ply`),
+  '/landscape/textures/Betula_pendula_*.png', '/landscape/textures/Tilia_tomentosa_*.png',
+];
+
 const zeroDayHash = 'a9d040fe9720ee88937778659205fd76bad4499431a37156aaeeba382f08d592';
 
 // leaves out the seventh measure with white lights only, because the one with colors holds the same machines
@@ -530,6 +561,15 @@ const packs = [
     lfs: 'https://media.githubusercontent.com/media/GPUOpen-LibrariesAndSDKs/Cauldron-Media',
   },
   { name: 'Intel Sponza', patterns: Object.entries(palaceParts).flat(), collect: collectPalace },
+  { name: 'Rendering Resources', patterns: Object.entries(rooms).flat(), collect: collectRooms },
+  {
+    name: 'PBRT Scenes',
+    url: 'https://github.com/mmp/pbrt-v4-scenes',
+    commit: '30cf4a0346ae5a80a2d7a530a3ef7d0fa4f70572',
+    // leaves out the many scenes that only test a renderer
+    patterns: ['/README.md', '/barcelona-pavilion/', '/sportscar/', '/bmw-m6/', ...pavilionTrees],
+    root: '.',
+  },
   { name: 'Zero-Day', patterns: [zeroDayHash], collect: collectZeroDay },
   { name: 'Sun Temple', patterns: [templeHash], collect: collectTemple },
   { name: 'San Miguel', patterns: [courtyardHash], collect: collectCourtyard },

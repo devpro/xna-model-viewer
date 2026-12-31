@@ -10,6 +10,7 @@ Path                            | Role
 `src/ModelViewer/Drawing`       | Camera, model, ground, background, text and key hints
 `src/ModelViewer/ViewerGame.cs` | Reads the input and links the rest
 `src/Showroom`                  | Second program: scenes and sounds from open-source games, drawn with a renderer of its own
+`src/Showroom/Lighting`         | Computes the light of the scenes of PBRT, and keeps it beside them in a file
 `scripts/download_library.mjs`  | Downloads the free models into `library`, which git ignores
 `scripts/download_showroom.mjs` | Downloads the parts of games into `showroom`, which git ignores
 `test/ModelViewer.UnitTests`    | Tests, which never open a window

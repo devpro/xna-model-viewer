@@ -69,6 +69,23 @@ Splash Fox                | [Daniel Bystedt](https://www.artstation.com/dbystedt
 Cozy Kitchen              | [Nicole Morena](https://www.artstation.com/nickyblender), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                | CC-BY-SA
 White Loft                | Lynxsdesign, from the [demo files of Blender](https://www.blender.org/download/demo-files/)                                                             | CC-BY
 Tree Creature             | [Daniel Bystedt](https://www.artstation.com/dbystedt), from the [demo files of Blender](https://www.blender.org/download/demo-files/)                   | CC-BY-NC-SA
+Country Kitchen           | [Jay-Artist](https://www.blendswap.com/blends/view/42851), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)              | CC-BY 3.0
+The White Room            | [Jay-Artist](https://www.blendswap.com/blends/view/41683), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)              | CC-BY 3.0
+The Wooden Staircase      | [Wig42](https://www.blendswap.com/blends/view/77668), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                   | CC-BY 3.0
+The Grey & White Room     | [Wig42](https://www.blendswap.com/blends/view/75795), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                   | CC-BY 3.0
+The Modern Living Room    | [Wig42](https://www.blendswap.com/blends/view/75692), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                   | CC-BY 3.0
+The Breakfast Room        | [Wig42](https://www.blendswap.com/blends/view/75431), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                   | CC-BY 3.0
+Modern Hall               | [NewSee2l035](https://www.blendswap.com/blends/view/51997), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)             | CC-BY 3.0
+Salle de bain             | [nacimus](https://www.blendswap.com/blends/view/73937), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                 | CC-BY 3.0
+Japanese Classroom        | [NovaZeeke](https://www.blendswap.com/blends/view/75940), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)               | CC-BY 3.0
+Bedroom                   | [SlykDrako](https://www.blendswap.com/blends/view/17385), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)               | CC0
+Contemporary Bathroom     | [Mareck](https://www.blendswap.com/blends/view/75302), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                  | CC0
+4060.b Spaceship          | [thecali](https://www.blendswap.com/blends/view/75686), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                 | CC0
+Pontiac GTO 67            | [thecali](https://www.blendswap.com/blends/view/75850), from the [scenes of Benedikt Bitterli](https://benedikt-bitterli.me/resources/)                 | CC0
+Old vintage car           | [piopis](https://www.blendswap.com/blends/view/77134), sky by [Bernhard Vogl](http://dativ.at/lightprobes/), from Benedikt Bitterli                     | CC0, sky not for commercial use
+Barcelona Pavilion        | [Hamza Cheggour](http://www.emirage.org), trees by [Laubwerk](http://www.laubwerk.com), in the [scenes of PBRT](https://github.com/mmp/pbrt-v4-scenes)  | CC-BY 2.0, trees CC-BY 4.0
+Sportscar                 | Yasutoshi Mori, from the [scenes of PBRT](https://github.com/mmp/pbrt-v4-scenes)                                                                        | CC-BY 2.0
+BMW M6                    | [tyrant monkey](https://www.blendswap.com/blend/2164), from the [scenes of PBRT](https://github.com/mmp/pbrt-v4-scenes)                                 | CC0
 
 [NVorbis](https://github.com/NVorbis/NVorbis) (MIT) reads the music.
 

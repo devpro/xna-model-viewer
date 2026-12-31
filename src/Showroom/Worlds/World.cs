@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using ModelViewer.Scene;
+using Showroom.Lighting;
 
 namespace Showroom.Worlds;
 
@@ -203,6 +204,11 @@ public sealed class World
     public IReadOnlyList<ModelImage> SkyBox { get; set; } = [];
 
     public float SkyLight { get; set; } = 1;
+
+    /// <summary>
+    /// Gets or sets what is seen around the middle of the scene, for one whose corners already hold their light. The colors of the corners are then their light.
+    /// </summary>
+    public Panorama? Around { get; set; }
 
     /// <summary>
     /// Gets or sets how fast the free camera goes, in the unit of the scene.

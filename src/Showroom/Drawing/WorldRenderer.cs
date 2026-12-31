@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
 using ModelViewer.Drawing;
 using ModelViewer.Scene;
+using Showroom.Lighting;
 using Showroom.Worlds;
 
 namespace Showroom.Drawing;
@@ -30,7 +32,7 @@ public sealed class WorldRenderer : IDisposable
 
     // puts the images of a sky around the eye: top, east, west, south, north
     // mirrors two of the sides, because most skies show one image on all four, whose borders do not meet
-    private static readonly (Vector3 Center, Vector3 Right, Vector3 Down)[] s_sides =
+    public static readonly (Vector3 Center, Vector3 Right, Vector3 Down)[] Sides =
     [
         (Vector3.Up, Vector3.Right, Vector3.Forward), (Vector3.Right, Vector3.Backward, Vector3.Down), (Vector3.Left, Vector3.Forward, Vector3.Down),
         (Vector3.Forward, Vector3.Left, Vector3.Down), (Vector3.Backward, Vector3.Right, Vector3.Down)
@@ -72,6 +74,8 @@ public sealed class WorldRenderer : IDisposable
     private readonly Texture2D _grid;
     private readonly Texture2D _lamps;
     private readonly Texture2D _chance;
+    private readonly Texture2D? _room;
+    private readonly float _roomLight;
     private LampGrid _lampGrid;
     private readonly RenderTarget2D _shadowMap;
     private readonly Dictionary<ModelImage, Texture2D> _textures = new(ReferenceEqualityComparer.Instance);
@@ -107,6 +111,14 @@ public sealed class WorldRenderer : IDisposable
         var random = new Random(1);
         _chance = new Texture2D(device, 256, 256, false, SurfaceFormat.Single);
         _chance.SetData<float>([.. Enumerable.Range(0, 256 * 256).Select(_ => random.NextSingle())]);
+
+        if (_world.Around is { } around)
+        {
+            _roomLight = MathF.Max(around.GetBrightness() * 0.5f, 1e-4f);
+            var (pixels, width, height) = around.Stack();
+            _room = new Texture2D(device, width, height, false, SurfaceFormat.HalfVector4);
+            _room.SetData<HalfVector4>([.. pixels.Select(pixel => new HalfVector4(new Vector4(pixel, 1)))]);
+        }
 
         Vector4[] halos = [.. _world.Lamps.Where(lamp => lamp.Halo > 0).SelectMany(lamp => new[] { new Vector4(lamp.Place, lamp.Halo), new Vector4(Limit(lamp.Color), 0) })];
         _haloCount = halos.Length / 2;
@@ -267,6 +279,7 @@ public sealed class WorldRenderer : IDisposable
             indices.Dispose();
         }
 
+        _room?.Dispose();
         _stills.ForEach(still => still.Places.Dispose());
         _skinned.ForEach(actor => actor.Dispose());
         foreach (var item in new IDisposable?[] { _movingPlaces, _haloCorners, _haloPlaces, _haloIndices, _effect, _sprites, _clear, _light, _halo })
@@ -465,6 +478,15 @@ public sealed class WorldRenderer : IDisposable
         p["GridSize"].SetValue((float)LampGrid.Size);
         p["LampCount"].SetValue((float)_lampGrid.Lamps.Count);
         p["SkyLight"].SetValue(_world.SkyLight);
+        p["Lit"].SetValue(_room is null ? 0f : 1f);
+        p["RoomMap"].SetValue(_room ?? _white);
+        if (_world.Around is { } around)
+        {
+            p["RoomCenter"].SetValue(around.Center);
+            p["RoomMin"].SetValue(around.Min);
+            p["RoomMax"].SetValue(around.Max);
+            p["RoomLight"].SetValue(_roomLight);
+        }
     }
 
     private void SetMaterial(ModelMaterial material, bool isShadow, ref ModelMaterial? last)
@@ -521,15 +543,15 @@ public sealed class WorldRenderer : IDisposable
         view.Translation = Vector3.Zero;
         _device.DepthStencilState = DepthStencilState.DepthRead;
         _effect.Parameters["SkyMatrix"].SetValue(Matrix.Invert(view * projection));
-        if (_world.SkyBox.Count == s_sides.Length)
+        if (_world.SkyBox.Count == Sides.Length)
         {
             _effect.CurrentTechnique = _effect.Techniques["Box"];
-            for (var i = 0; i < s_sides.Length; i++)
+            for (var i = 0; i < Sides.Length; i++)
             {
                 _effect.Parameters["BaseMap"].SetValue(GetTexture(_world.SkyBox[i], _white));
-                _effect.Parameters["SideCenter"].SetValue(s_sides[i].Center);
-                _effect.Parameters["SideRight"].SetValue(s_sides[i].Right);
-                _effect.Parameters["SideDown"].SetValue(s_sides[i].Down);
+                _effect.Parameters["SideCenter"].SetValue(Sides[i].Center);
+                _effect.Parameters["SideRight"].SetValue(Sides[i].Right);
+                _effect.Parameters["SideDown"].SetValue(Sides[i].Down);
                 _effect.CurrentTechnique.Passes[0].Apply();
                 _device.DrawUserPrimitives(PrimitiveType.TriangleStrip, PostEffects.Full, 0, 2);
             }

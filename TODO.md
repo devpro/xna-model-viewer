@@ -2,12 +2,21 @@
 
 1. Draw the other extra layers of glTF, such as the light that a road sign sends back to where it comes from (retroreflection).
 2. Color the light of the sun behind the stained glass of The Cathedral: only the glass has colors, and the floor gets plain light.
-3. Find music for The Cathedral, San Miguel and the fourteen scenes from Blender, which are silent.
-4. Look at The Reactor on the gaming PC, near the red robot: the flicker is fixed in `c734e04`, and only checked on the development PC.
+3. Look at The Reactor on the gaming PC, near the red robot: the flicker is fixed in `c734e04`, and only checked on the development PC.
 
 ## Next hall
 
-The showroom has 42 halls, and the last one is The Stones in the Mist, from *0 A.D.*.
+The showroom has 59 halls, and the last one is The White Coupe, from the scenes of PBRT.
+
+`PbrtReader` opens the scenes of [PBRT](https://github.com/mmp/pbrt-v4-scenes) and of [Benedikt Bitterli](https://benedikt-bitterli.me/resources/), and `LightSolver` computes their light.
+A new one takes a line in `HallList` with `RoomWorld.Load`. What is left there:
+
+- *Landscape* (Laubwerk, CC-BY 4.0) has 23,000 plants, which need a light for each kind of plant and not for each copy.
+- *The night of the Barcelona Pavilion* (CC-BY 2.0) is a second file of the same pack.
+- *Kroken* and *Watercolor* (Angelo Ferretti, CC-BY-ND) are left out, because their 3 GB of triangles have to be made lighter, and their license allows no change.
+- *Villa* and *Crown* are left out, because no license has been found for them.
+- The house, the lamp and the coffee maker of Benedikt Bitterli are left out, because they are only studio models.
+
 A new scene from Blender takes one line in `blenderScenes` of `download_showroom.mjs`, and a world that gives back what the conversion loses, such as a changed color or a mask.
 What is left on <https://download.blender.org/demo/>:
 
