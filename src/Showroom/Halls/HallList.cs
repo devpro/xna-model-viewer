@@ -241,6 +241,20 @@ public static class HallList
              new(new Vector3(107, 6, -8), new Vector3(186, 10, 5), new Vector3(2, 0.6f, 0.5f)),
              new(new Vector3(-122, 14, 72), new Vector3(-200, 6, -20), new Vector3(-2, 0.4f, -6)),
              new(new Vector3(-20, 3, 36), new Vector3(60, 6, 20), new Vector3(5, 0.2f, 0)),
-             new(new Vector3(120, 62, 110), new Vector3(-40, 0, -60), new Vector3(-7, -2, 2))])
+             new(new Vector3(120, 62, 110), new Vector3(-40, 0, -60), new Vector3(-7, -2, 2))]),
+        new Hall("The Terrace of the Kings", "0 A.D.", "0 AD",
+            "A royal city of Persia in the last light: winged bulls on a great stair, palaces and hanging gardens above a long garden of water.",
+            "The King's Road", "Carry one sealed letter across an empire, and choose at each gate who may read it.",
+            "Wildfire Games, wildfiregames.com", "CC-BY-SA 3.0",
+            [new("Land Between Rivers", "audio/music/Land_Between_Rivers.ogg", true), new("Cradle of Civilization", "audio/music/Cradle_of_Civilization.ogg", true),
+             new("Sands of Time", "audio/music/Sands_of_Time.ogg", true), new("Market", "audio/ambient/building/amb_trade_20.ogg")],
+            "art/meshes", PersiaWorld.Load,
+            [new(new Vector3(0, 40, 170), new Vector3(0, 8, -40), new Vector3(0, -5, -12)),
+             new(new Vector3(0, 4, 36), new Vector3(0, 13, -60), new Vector3(0, 0.6f, -4)),
+             new(new Vector3(0, 12, -33), new Vector3(0, 13, -100), new Vector3(0, 0.5f, -3)),
+             new(new Vector3(30, 16, -108), new Vector3(66, 17, -148), new Vector3(-3, 1, 1)),
+             new(new Vector3(-60, 40, 20), new Vector3(30, 8, -110), new Vector3(5, -1, -3)),
+             new(new Vector3(10, 2.6f, 100), new Vector3(-6, 6, 0), new Vector3(-1, 0.1f, -5)),
+             new(new Vector3(150, 70, 100), new Vector3(-20, 0, -60), new Vector3(-7, -2, -2))])
     ];
 }

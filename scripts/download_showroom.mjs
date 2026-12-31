@@ -142,11 +142,18 @@ const ancientActors = [
   ...['tiger', 'deer', 'pig1', 'piglet', 'rabbit1', 'horse_bay_01'].map(name => `fauna/${name}`),
   ...['bamboo', 'bamboo_02', 'bamboo_single', 'cherryblossom', 'cherry_small', 'maple_autumn', 'willow_a', 'pine', 'pine_black', 'oak_hungarian'].map(name => `flora/trees/${name}`),
   ...['pond_lillies_large', 'ferns', 'bush_tempe_me_lush', 'bush_tempe_sm_lush', 'flower_bright', 'reeds_pond_lush_b', 'grass_field_flowering_tall'].map(name => `props/flora/${name}`),
+  ...['apadana', 'palace', 'hall', 'tachara', 'babylonian_tower', 'gardens_struct', 'temple', 'shrine', 'civil_centre', 'fortress', 'market', 'house', 'ice_house', 'barracks', 'blacksmith', 'stable',
+    'farmstead', 'storehouse', 'lamassu', 'lamassu_plinth', 'lamassu_small', 'wall_gate', 'wall_long', 'wall_tower'].map(name => `structures/achaemenids/${name}`),
+  ...['citizen_female', 'citizen_male', 'female_citizen', 'healer', 'trader', 'infantry_spearman_e', 'infantry_archer_e', 'infantry_spearman_c2', 'hero_infantry_archer_xerxes',
+    'cavalry_spearman_e_m', 'cavalry_spearman_e_r'].map(name => `units/achaemenids/${name}`),
+  ...['bush_tempe_la_lush', 'grass_soft_dry_large_tall', 'grass_soft_dry_small_tall', 'grass_field_dry_tall'].map(name => `props/flora/${name}`),
+  ...['stone_desert_boulder', 'stone_desert_med'].map(name => `geology/${name}`),
   ...['obelisk', 'obelisk_b', 'statues_ptol', 'amphorae', 'block_sandstone', 'blocks_sandstone_pile_a', 'produce_bins', 'well_1_c'].map(name => `props/special/eyecandy/${name}`),
 ].map(name => `${name}.xml`);
 const ancientGrounds = ['italy/paving_rome', 'italy/paving_pompeii', 'medit_grass_wild_2', 'medit_city_pavement', 'medit_dirt_e', 'sahara/sand_02', 'sahara/farmland_01',
-  'desert_city_tile_plaza', 'temperate/grass_02', 'temperate/paving_002', 'temperate/paving_003'];
-const ancientSounds = ['music/Eastern_Dreams', 'music/Sunrise',
+  'desert_city_tile_plaza', 'temperate/grass_02', 'temperate/paving_002', 'temperate/paving_003',
+  'desert_dirt_persia_1', 'desert_city_tile_pers', 'sahara/paving_stones_01', 'aegean_anatolia/paving_02'];
+const ancientSounds = ['music/Eastern_Dreams', 'music/Sunrise', 'music/Land_Between_Rivers', 'music/Cradle_of_Civilization', 'music/Sands_of_Time',
   'music/Along_the_Nile', 'music/Valley_of_the_Nile', 'music/Ammon-Ra', 'ambient/building/amb_port_20', 'ambient/dayscape/day_tropical_10', 'music/Juno_Protect_You', 'music/Roman_Ingenuity', 'music/Mediterranean_Waves', 'ambient/dayscape/day_temperate_gen_01', 'ambient/building/amb_trade_20',
   'actor/human/movement/Footsteps/Footstep_Rock_Walking'].map(name => `${name}.ogg`);
 
